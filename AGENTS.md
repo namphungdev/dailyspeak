@@ -48,3 +48,4 @@ All deterministic 0-token checks are registered in [harness/checks.tsv](harness/
    - `[BS-3]` **3-Attempt Circuit Breaker:** Max 3 consecutive fix attempts with distinct hypotheses; on attempt 3 failure, stop coding, preserve working tree, write `.work/<###-feature>/debug-failure.md`, and escalate.
    - `[BS-4]` **Evidence-First Gates:** Present exact commands, exit codes, `git diff --stat`, and stage-specific proof at every Human Gate.
 8. **Pinned Free Libraries:** Keep `MediatR` (`12.5.0`) and `AutoMapper` (`14.0.0`) pinned to free versions.
+9. **Language Split Invariant:** Communicate, plan, and report in chat in Vietnamese, while keeping all repository files (code, docs, contracts, skills, and commit messages) 100% English.
