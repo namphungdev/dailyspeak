@@ -61,7 +61,7 @@ function parseCsproj(filePath) {
 function main() {
   const policy = loadPolicy(path.join(REPO_ROOT, 'harness', 'policy.yaml'));
   const pinned = policy?.backend?.pinned_packages || { MediatR: '12.5.0', AutoMapper: '14.0.0' };
-  const apiSrc = path.join(REPO_ROOT, 'services', 'api', 'SpeakingMatrix', 'src');
+  const apiSrc = path.join(REPO_ROOT, 'services', 'api', 'src');
   const csprojFiles = findCsprojFiles(apiSrc, { excludeTests: true });
 
   if (csprojFiles.length === 0) {

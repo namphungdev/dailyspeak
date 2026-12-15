@@ -1,27 +1,77 @@
-# Backend API Local Guide (`services/api/SpeakingMatrix`)
+# DailySpeak — Agent Instructions
 
-## 1. Solution & 6-Layer Clean Architecture (`SpeakingMatrix.sln`, `.NET 10`)
-- `src/SpeakingMatrix.Shared` — Shared constants (`UtilConstant`). Zero project references.
-- `src/SpeakingMatrix.Domain` — `Entities/` (`AggregateRoot<T>`), `Common/` (`Result`), `Exceptions/` (`DomainException`, `InvalidUserInputException`, `TokenInvalidException`), `Interfaces/{Repository,Services,Facade}`, `Services/`, `Facades/`, `Auth/interfaces/IJwtTokenGenerator.cs`. May ONLY reference `Shared` (no EF Core, no AspNetCore).
-- `src/SpeakingMatrix.Application` — MediatR (`12.5.0`) + FluentValidation (`12.0.0`): `Commands/<Feature>/`, `Queries/<Feature>/`, `Handlers/<Feature>/`, `Validators/<Feature>/`, `Behaviors/ValidationBehavior.cs`, `DTOs/{Request,Response}/`, `Helpers/ResponseHelper.cs`, `Settings/Jwt.cs`. Must not reference `Infra`, `PersistenceFactory`, `Api`, or `Microsoft.AspNetCore.Mvc`.
-- `src/SpeakingMatrix.Infra` — EF Core 10 (`ApplicationDbContext`, `Migrations/`, `Entities/*Entity.cs`), AutoMapper `14.0.0` (`Mapping/EntityMappingProfile.cs`), `Repositories/`, `Auth/JwtTokenGenerator.cs`, `Logging/Serilog*.cs`, `Extensions/InfraServiceRegistration.cs`. Must not reference `Api`.
-- `src/SpeakingMatrix.PersistenceFactory` — `Factory/DatabaseFactory.cs` (`DatabaseProvider`: `MSSQL`, `PostgreSQL`, `SQLite`) + EF Core HealthChecks. Must not reference `Api`.
-- `src/SpeakingMatrix.Api` — `Program.cs`, `Controllers/{BaseApiController,AuthController,UsersController}.cs`, `Middlewares/{ExceptionHandlingMiddleware,MetaFillingMiddleware}.cs`, Swagger (`Swashbuckle.AspNetCore` `10.1.0`), RateLimiter (`PerIpPolicy`), `/health`.
-- `tests/SpeakingMatrix.Application.Tests` — xUnit (`2.9.2`) + Moq (`4.20.72`) + Coverlet (`6.0.2`).
+## 1. Tech Stack & Overview
+- **Runtime**: .NET 10 (`net10.0`), C# with `Nullable` and `ImplicitUsings` enabled across all projects.
+- **API & Web**: ASP.NET Core Web API, `Asp.Versioning.Mvc` (v8.1.0, `api-version` header, default `1.0`), `Microsoft.AspNetCore.Mvc.NewtonsoftJson`, `Swashbuckle.AspNetCore` (v10.1.0), `Microsoft.AspNetCore.Authentication.JwtBearer`, `AspNetCore.HealthChecks.UI.Client` (`/health`).
+- **CQRS & Validation**: `MediatR` (v12.5.0), `FluentValidation` (v12.0.0) via `ValidationBehavior<TRequest, TResponse>`.
+- **Persistence & Mapping**: EF Core 10 (`SqlServer`, `Npgsql.EntityFrameworkCore.PostgreSQL`, `Sqlite`), `AutoMapper` (v14.0.0).
+- **Security & Logging**: `BCrypt.Net-Next`, `System.IdentityModel.Tokens.Jwt`, `Serilog` (Console + daily rolling file `logs/log.txt`).
+- **Testing**: `xUnit` (v2.9.2), `Moq` (v4.20.72), `coverlet.collector`.
 
-## 2. Contract-First & Coding Conventions
-- **Canonical Contract:** API boundaries MUST match [contracts/openapi.yaml](../../contracts/openapi.yaml). Keep internal `Domain` and `Application` models decoupled from API boundary DTOs, with explicit mapping at the API layer.
-- **No Reverse Overwrite:** Code-first `AddOpenApi()` / `Swashbuckle` in `Program.cs` is strictly read-only runtime docs and MUST NEVER overwrite `contracts/openapi.yaml`.
-- **CQRS & Envelope:** Controllers inherit `BaseApiController` (`[Authorize]`, `[ApiController]`, `InjectMetaIfMissing<T>`), use `[ApiVersion("1.0")]`, dispatch via `IMediator`, and return `ResponseHelper.Success(data)` / `ResponseHelper.Fail<T>(...)` (`BaseResponse<T>` in `camelCase`).
-- **Validation & Security:** `ValidationBehavior<TRequest, TResponse>` runs FluentValidation -> `DomainException(..., 400, errors)`. Enforce AuthN/AuthZ and resource ownership checks (anti-IDOR) on every endpoint; `[AllowAnonymous]` only on `AuthController.Register` and `AuthController.Login`. Never log secrets or PII.
-- **Free Package Pinning:** Keep `MediatR` (`12.5.0`) and `AutoMapper` (`14.0.0`) pinned to free versions. Zero `#pragma warning disable` (`[BS-1]`).
+## 2. Project Structure & Dependency Rules
+All `src/` projects and `tests/` follow strict unidirectional dependencies:
 
-## 3. Isolated Local Testing Database Profile (Step 5 & Step 6)
-- **Default Testing Provider (SQLite via `.env.test`):** Use `ASPNETCORE_ENVIRONMENT=Testing` with `Database__Provider=SQLite` and disposable `ConnectionStrings__Default=Data Source=.work/test-speaking-matrix.db` (zero real secrets) so Step 5 integration/serialization tests and Step 6 E2E runs execute `await dbContext.Database.MigrateAsync();` cleanly against a local disposable DB.
-- **Optional SQL Server Fidelity Mode:** For SQL Server-specific migration verification, boot the local disposable container via `docker compose -f docker-compose.mssql.yml up -d` with dummy local test credentials in `.env.test`.
-- **Remote Database Prohibition (Enforced by Layer 2 Hook):** NEVER run `dotnet ef database update` against remote/Development/Production databases (e.g., MonsterASP), and NEVER run `dotnet ef database drop`. Always hand off remote migration apply commands to the Human.
+| Project | Responsibility | Allowed Project References |
+| --- | --- | --- |
+| `src/DailySpeak.Shared` | Cross-cutting constants and static helpers (`UtilConstant`). | None |
+| `src/DailySpeak.Domain` | Core entities (`AggregateRoot<TId>`), `DomainException`s, domain services/facades, repository/service/auth interfaces. | None |
+| `src/DailySpeak.Application` | CQRS `Commands/`, `Queries/`, `Handlers/`, `Validators/`, `Behaviors/`, `DTOs/`, `Settings/`, `ResponseHelper`. | `Domain`, `Shared` |
+| `src/DailySpeak.Infra` | `ApplicationDbContext`, EF `*Entity` models, `EntityMappingProfile`, repositories, `JwtTokenGenerator`, Serilog, `AddInfraServices()`. | `Domain`, `Shared` |
+| `src/DailySpeak.PersistenceFactory` | `DatabaseFactory.RegisterDatabase()` switching `PostgreSQL` / `MSSQL` / `SQLite` via `Database:Provider` + `ConnectionStrings:Default` and EF HealthChecks. | `Infra`, `Shared` |
+| `src/DailySpeak.Api` | Composition root (`Program.cs`), thin controllers (`BaseApiController`), `ExceptionHandlingMiddleware`, `MetaFillingMiddleware`. | `Application`, `Domain`, `Infra`, `PersistenceFactory`, `Shared` |
+| `tests/DailySpeak.Application.Tests` | Unit tests for MediatR handlers using xUnit + Moq. | `Api`, `Application`, `Domain`, `Infra` |
 
-## 4. Commands (run inside `services/api/SpeakingMatrix`)
-- **Build & Test:** `dotnet build SpeakingMatrix.sln --nologo -v q` | `dotnet test SpeakingMatrix.sln --no-build --nologo -v q`
-- **Add Migration (AI permitted):** `dotnet ef migrations add <Name> --project src/SpeakingMatrix.Infra --startup-project src/SpeakingMatrix.Api`
-- **Apply Migration to Isolated Local Testing DB ONLY:** Set `ASPNETCORE_ENVIRONMENT=Testing` + local SQLite/Docker connection string before running tests or local server startup (`MigrateAsync()`).
+**Forbidden references**:
+- `Domain` and `Shared` must NEVER reference any other project or NuGet persistence/web framework.
+- `Application` must NEVER reference `Infra`, `PersistenceFactory`, `Api`, EF Core, or AutoMapper.
+- `Infra` must NEVER reference `Application` or `Api`.
+
+## 3. Coding Conventions & Patterns
+- **Adding a feature end-to-end**:
+  1. **Domain**: Add entity inheriting `AggregateRoot<TId>` in `Entities/`, repository interface in `Interfaces/Repository/`, service interface + implementation in `Interfaces/Services/` and `Services/` (and facade if coordinating multiple services).
+  2. **Application**: Add request/response DTOs in `DTOs/Request/<Feature>/` and `DTOs/Response/<Feature>/`, MediatR request (`IRequest<TResponse>`) in `Commands/<Feature>/` or `Queries/<Feature>/`, handler (`IRequestHandler<TReq, TRes>`) in `Handlers/<Feature>/`, and FluentValidation validator (`AbstractValidator<TReq>`) in `Validators/<Feature>/`.
+  3. **Infra**: Add EF persistence model (`<Name>Entity` with `[Table("...")]`) in `Entities/`, register `DbSet<TEntity>` in `ApplicationDbContext`, add `CreateMap<TEntity, TDomain>().ReverseMap()` in `EntityMappingProfile`, and implement the repository in `Repositories/` using `ApplicationDbContext` + `IMapper`.
+  4. **Api**: Register new repository/service/facade bindings in `Program.cs` (MediatR handlers and FluentValidation validators are auto-scanned from the `Application` assembly). Add a controller inheriting `BaseApiController` (`[Authorize]` by default; use `[AllowAnonymous]` explicitly for public routes).
+- **Request/Response Envelope**:
+  - Mutating endpoints accept `BaseRequest<TDto>` (`Payload` + `Meta`) and call `InjectMetaIfMissing(requestModel)` (populated by `MetaFillingMiddleware`).
+  - Controllers return `Ok(ResponseHelper.Success(data))` producing `BaseResponse<T>` (`code`, `Data`, `Error`, `Details`).
+- **Validation & Error Handling**:
+  - `ValidationBehavior<TRequest, TResponse>` runs all `IValidator<TRequest>` instances and throws `DomainException` (HTTP 400) on failure.
+  - Throw `DomainException` (or subclasses like `InvalidUserInputException`, `TokenInvalidException`) for business/validation errors; `ExceptionHandlingMiddleware` translates `DomainException` into `BaseResponse<object>` with `ex.ErrorCode` and returns HTTP 500 for unhandled exceptions.
+- **Persistence & Migrations**:
+  - Domain entities are decoupled from EF Core; always map Domain <-> `*Entity` in `Infra/Repositories/` via `EntityMappingProfile`.
+  - `Program.cs` executes `await dbContext.Database.MigrateAsync()` on startup.
+- **Testing**:
+  - Place handler unit tests in `tests/DailySpeak.Application.Tests/Handlers/<Feature>/<HandlerName>Tests.cs` using xUnit `[Fact]` and `Moq` mocks for domain services/dependencies.
+
+## 4. Commands
+Run all commands from the repository root:
+
+```bash
+# Restore & Build
+dotnet restore DailySpeak.sln
+dotnet build DailySpeak.sln --no-restore
+
+# Run Unit Tests
+dotnet test tests/DailySpeak.Application.Tests/DailySpeak.Application.Tests.csproj
+
+# EF Core Migrations (requires dotnet-ef tool)
+dotnet ef migrations add <MigrationName> --project src/DailySpeak.Infra --startup-project src/DailySpeak.Api --output-dir Data/Migrations
+dotnet ef database update --project src/DailySpeak.Infra --startup-project src/DailySpeak.Api
+```
+
+## 5. Hard Guardrails
+- **Do NOT** put EF Core attributes, `DbContext`, or AutoMapper dependencies in `Domain` or `Application`.
+- **Do NOT** inject `ApplicationDbContext` or repositories directly into Controllers; always dispatch through `IMediator` -> Handler -> Domain Service (`I*Service`) -> Repository (`I*Repository`).
+- **Do NOT** bypass `BaseApiController` / `ResponseHelper` when returning API responses or swallow `DomainException` in controllers.
+- **Do NOT** hardcode database provider setup in `Program.cs` or `Infra`; configure providers exclusively in `PersistenceFactory/Factory/DatabaseFactory.cs` using `Database:Provider` and `ConnectionStrings:Default`.
+- **Do NOT** commit real secrets (`Jwt:AccessKey`, `Jwt:RefreshKey`, production connection strings) into `appsettings.json`; use user secrets or environment variables.
+- **Do** use `ILogger<T>` (backed by Serilog via `AddInfraServices()`) and register every new repository/service in `Program.cs` (and `EntityMappingProfile` for new entities).
+- **Do** keep `DailySpeak` naming consistent across projects and namespaces so template scaffolding renames all references cleanly.
+
+## 6. Domain Context (Placeholder)
+<!-- TODO: Populate after scaffolding a new service -->
+- **Service Purpose**: <!-- Brief description of this microservice's bounded context -->
+- **Core Aggregates & Entities**: <!-- List primary aggregates and invariants -->
+- **Business Rules**: <!-- Domain-specific constraints, workflows, and policies -->
+- **External Integrations**: <!-- External APIs, message brokers, caches, or storage services -->

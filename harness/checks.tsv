@@ -7,8 +7,8 @@ context-budget	fast,pre-commit,pre-push,ci	.	node harness/checks/context-budget.
 arch-boundaries	fast,pre-commit,pre-push,ci	.	node harness/checks/arch-boundaries.mjs	Enforce .NET 6-layer Clean Architecture references and pinned MediatR/AutoMapper versions
 doc-garden-links	pre-commit,pre-push,ci	.	node harness/checks/doc-garden-links.mjs	Verify relative doc links, spec frontmatter, ADR INDEX sync, and zero legacy path drift
 tests-not-weakened	pre-commit,pre-push,ci	.	node harness/checks/tests-not-weakened.mjs	[PATCH v1.1] Block test deletions, skip markers, assertion drops, or coverage regressions
-be-build	pre-push,ci	services/api/SpeakingMatrix	dotnet build SpeakingMatrix.sln --nologo -v q	Build .NET 10 backend solution
-be-test	pre-push,ci	services/api/SpeakingMatrix	dotnet test SpeakingMatrix.sln --no-build --nologo -v q	Run backend xUnit test suite
+be-build	pre-push,ci	services/api	dotnet build DailySpeak.sln --nologo -v q	Build .NET 10 backend solution
+be-test	pre-push,ci	services/api	dotnet test DailySpeak.sln --no-build --nologo -v q	Run backend xUnit test suite
 fe-typecheck	pre-push,ci	apps/web	node ./node_modules/typescript/bin/tsc --project tsconfig.json --pretty --noEmit	Run frontend TypeScript strict typecheck
 fe-lint	pre-push,ci	apps/web	node ./node_modules/eslint/bin/eslint.js src --ignore-path .gitignore	Run frontend ESLint and Bulletproof React boundary checks
 fe-test	pre-push,ci	apps/web	node ./node_modules/vitest/vitest.mjs run	Run frontend Vitest component/unit test suite

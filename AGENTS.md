@@ -17,7 +17,7 @@ All durable project truth lives inside Git. Read only what the active station re
 ## 2. Monorepo Map & Nested Guides
 Delegate stack-specific conventions and CLI commands to nested guides:
 - **Frontend (`apps/web/`):** Read [apps/web/AGENTS.md](apps/web/AGENTS.md) — React 18 + Vite 5 + TypeScript (Bulletproof React), Tailwind CSS, Vitest, MSW, Playwright, OpenAPI typegen. (`apps/web/docs/` is read-only template reference; Root `/docs/` always wins.)
-- **Backend (`services/api/SpeakingMatrix/`):** Read [services/api/AGENTS.md](services/api/AGENTS.md) — .NET 10 Clean Architecture, MediatR `12.5.0`, AutoMapper `14.0.0`, EF Core 10, xUnit, isolated `Testing` DB profile. (`services/api/docs/` is read-only template reference.)
+- **Backend (`services/api/`):** Read [services/api/AGENTS.md](services/api/AGENTS.md) — .NET 10 Clean Architecture, MediatR `12.5.0`, AutoMapper `14.0.0`, EF Core 10, xUnit, isolated `Testing` DB profile. (`services/api/docs/` is read-only template reference.)
 - **Agent Harness (`harness/`):** Tool-agnostic hooks (`harness/hooks/`), 0-token checks (`harness/checks/`), policy ([harness/policy.yaml](harness/policy.yaml)), check registry ([harness/checks.tsv](harness/checks.tsv)), and deliberate-violation fixtures (`harness/fixtures/`).
 - **Agent Skills (`.agents/skills/np-*/`):** Canonical skill source of truth (mirrored to `.claude/skills/` via `node harness/scripts/sync-adapters.mjs --sync`).
 
@@ -29,7 +29,7 @@ All deterministic 0-token checks are registered in [harness/checks.tsv](harness/
 - **Deliberate violation fixtures:** `node harness/fixtures/run-fixtures.mjs`
 - **Sync multi-tool skill adapters:** `node harness/scripts/sync-adapters.mjs --sync` (verify: `--check`)
 - **Install local git hooks:** `node harness/scripts/install-githooks.mjs`
-- **Backend build & test:** `dotnet build services/api/SpeakingMatrix/SpeakingMatrix.sln --nologo -v q` | `dotnet test services/api/SpeakingMatrix/SpeakingMatrix.sln --no-build --nologo -v q`
+- **Backend build & test:** `dotnet build services/api/DailySpeak.sln --nologo -v q` | `dotnet test services/api/DailySpeak.sln --no-build --nologo -v q`
 - **Frontend checks (`apps/web/`):** `yarn check-types` | `yarn lint` | `yarn test --run` | `yarn build`
 - **Contract lint & typegen (`apps/web/`):** `yarn contract:lint` | `yarn contract:gen`
 
