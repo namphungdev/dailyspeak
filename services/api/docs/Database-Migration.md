@@ -44,7 +44,7 @@ dotnet ef database update \
     ```bash
     dotnet user-secrets set "ConnectionStrings:Default" "<connection-string>" --project src/DailySpeak.Api
     ```
-    For example, for PostgreSQL use `"Host=localhost;Database=mydb;Username=postgres;Password=pwd"`.
+    For example, for PostgreSQL use `"Host=localhost;Database=mydb;Username=postgres;Password=''"` (supplying your local DB password via user secrets).
 3.  Ensure you have the corresponding Docker container running (see `docker-compose.postgresql.yml`).
 4.  If switching between providers with different schemas, you may need to create provider-specific migrations.
 

@@ -70,13 +70,13 @@ if (-not $apiProject) { throw "Could not locate *.Api.csproj under <TargetPath>/
 dotnet user-secrets init --project $apiProject.FullName
 if ($LASTEXITCODE -ne 0) { throw "dotnet user-secrets init failed." }
 
-$accessKey = New-HexSecret256
-$refreshKey = New-HexSecret256
+$jwtAccessSecret = New-HexSecret256
+$jwtRefreshSecret = New-HexSecret256
 
-dotnet user-secrets set "Jwt:AccessKey" $accessKey --project $apiProject.FullName | Out-Null
+dotnet user-secrets set "Jwt:AccessKey" $jwtAccessSecret --project $apiProject.FullName | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Failed to set Jwt:AccessKey user secret." }
 
-dotnet user-secrets set "Jwt:RefreshKey" $refreshKey --project $apiProject.FullName | Out-Null
+dotnet user-secrets set "Jwt:RefreshKey" $jwtRefreshSecret --project $apiProject.FullName | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Failed to set Jwt:RefreshKey user secret." }
 ```
 
