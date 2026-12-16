@@ -7,6 +7,7 @@ description: Cross-platform PWA standards for apps/web (Vite 5 + vite-plugin-pwa
 # Frontend PWA Implementation Rules (`apps/web`)
 
 ## 1. Tooling, Dev/Preview Isolation & MSW v2 Coexistence
+- **Activation Note:** `vite-plugin-pwa` is not yet installed in `apps/web/package.json`; apply this checklist when enabling or updating PWA support in `apps/web/`.
 - **Plugin:** Use **`vite-plugin-pwa`** (Workbox) in `apps/web/vite.config.ts` (installed via `yarn add -D vite-plugin-pwa`); never hand-write `sw.js` from scratch.
 - **Required Icons (`apps/web/public/icons/`):**
   - `icon-192x192.png` (`purpose: "any"`, Android/Chrome installability)
@@ -28,7 +29,7 @@ description: Cross-platform PWA standards for apps/web (Vite 5 + vite-plugin-pwa
 ## 2. Web App Manifest (`vite-plugin-pwa`)
 - Configure `manifest` inside `VitePWA(...)` in `apps/web/vite.config.ts` so Vite emits `/manifest.webmanifest` and injects `<link rel="manifest" href="/manifest.webmanifest">`.
 - **Validation Constraints:**
-  - `short_name`: **MUST be `< 12` characters** (e.g., `SpeakMatrix`) to prevent truncation on iOS/Android home screens.
+  - `short_name`: **MUST be `< 12` characters** (e.g., `DailySpeak`) to prevent truncation on iOS/Android home screens.
   - `display`: `"standalone"`; `orientation`: `"portrait"`; `scope`: `"/"`.
   - `start_url`: `"/?source=pwa"` (enables analytics attribution for installed launches).
   - `background_color` & `theme_color`: match design tokens in `docs/specs/_shared/DESIGN.md` and `apps/web/src/index.css`.
@@ -65,7 +66,7 @@ description: Cross-platform PWA standards for apps/web (Vite 5 + vite-plugin-pwa
   - Environment detection and `beforeinstallprompt` / `appinstalled` listeners wrap browser APIs and **MUST** live in `apps/web/src/lib/pwa/` or `apps/web/src/hooks/use-pwa-install.ts` (`kebab-case`), NEVER inside `src/features/<feature>/api/`.
   - Capture `beforeinstallprompt` at app bootstrap (initialized from `apps/web/src/main.tsx` before UI components mount) and store the deferred event in a Zustand store (e.g., `apps/web/src/lib/pwa/pwa-install-store.ts`).
   - Build install modals / iOS 2-step bottom sheets with Radix UI (`@radix-ui/react-dialog`) + Lucide/Apple Share SVG in `apps/web/src/components/ui/pwa/` (or a dedicated feature with its `import/no-restricted-paths` zone added to `apps/web/.eslintrc.cjs`, no barrel `index.ts`).
-- **Speaking Matrix Audio/Mic Standalone Guard:**
+- **DailySpeak Audio/Mic Standalone Guard:**
   - In iOS/iPadOS standalone mode, `navigator.mediaDevices` is `undefined` outside secure contexts and `AudioContext` starts suspended. Always verify `window.isSecureContext` and require an explicit user gesture before invoking `getUserMedia` / `AudioContext`.
 - **Mandatory 4-Branch Environment Detection (Strict TS, zero `as any` / `[BS-1]`):**
   1. **`isStandalone`:** `window.matchMedia('(display-mode: standalone)').matches` OR `('standalone' in window.navigator && Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone))`. When `true`, **HIDE** all install buttons and banners.

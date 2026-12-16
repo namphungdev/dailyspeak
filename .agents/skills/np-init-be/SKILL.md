@@ -31,7 +31,7 @@ metadata:
    1. Explicit user prompt.
    2. `docs/PRD.md` (or active spec).
    3. Workspace root folder name (fallback for `ProjectName`).
-2. For `.NET` (`dotnet`), normalize `ProjectName` to strict `PascalCase` (for example, `speaking-matrix` -> `SpeakingMatrix`).
+2. For `.NET` (`dotnet`), normalize `ProjectName` to strict `PascalCase` (for example, `dailyspeak` -> `DailySpeak`).
 3. Check whether `<TargetPath>` already exists and is non-empty. If so, flag this clearly and require explicit confirmation before any overwrite.
 4. Present a **single concise confirmation message** listing all resolved values (`Stack`, `ProjectName`, `TargetPath`, `DatabaseProvider`).
    - Do **NOT** ask the user to paste `ConnectionStrings:Default`, passwords, or any credentials into chat.

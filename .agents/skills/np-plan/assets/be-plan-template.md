@@ -49,7 +49,7 @@ Infra --> Db
 ## 3. Unit Contracts & Atomic Tasks (Approve Before Coding)
 
 ### - [ ] BE-1: `<Persistence Entities, Configurations & Isolated Testing DB Migration>`
-- **Target File(s):** `<src/SpeakingMatrix.Infra/Entities/..., Migrations/...>`
+- **Target File(s):** `<src/DailySpeak.Infra/Entities/..., Migrations/...>`
 - **Parameters / Props:** `<Entity properties, column lengths/precisions, constraints>`
 - **Returns / UI States:** `<Persisted schema & deterministic Testing DB seed data>`
 - **Errors:** `<Unique/FK constraint handling>`
@@ -59,7 +59,7 @@ Infra --> Db
 - **Verification:** `<Migration applies cleanly on isolated SQLite Testing DB>`
 
 ### - [ ] BE-2: `<Domain Models, CQRS Handlers & FluentValidation Rules>`
-- **Target File(s):** `<src/SpeakingMatrix.Domain/..., src/SpeakingMatrix.Application/...>`
+- **Target File(s):** `<src/DailySpeak.Domain/..., src/DailySpeak.Application/...>`
 - **Parameters / Props:** `<Command/Query records decoupled from wire DTOs>`
 - **Returns / UI States:** `<Domain Result / Application DTO>`
 - **Errors:** `<DomainException / InvalidUserInputException mapped to contract error codes>`
@@ -69,7 +69,7 @@ Infra --> Db
 - **Verification:** `<Unit tests + arch-boundaries exit 0>`
 
 ### - [ ] BE-3: `<API Boundary Controller, Mappers, AuthZ/Anti-IDOR & Structured Logs>`
-- **Target File(s):** `<src/SpeakingMatrix.Api/Controllers/..., Mapping/...>`
+- **Target File(s):** `<src/DailySpeak.Api/Controllers/..., Mapping/...>`
 - **Parameters / Props:** `<Contract-aligned request payloads & authenticated claims>`
 - **Returns / UI States:** `<BaseResponse<T> matching contracts/openapi.yaml>`
 - **Errors:** `<400/401/403/404/409 contract error envelopes>`
@@ -79,7 +79,7 @@ Infra --> Db
 - **Verification:** `<Integration tests on isolated Testing DB>`
 
 ### - [ ] BE-4: `<Runtime Contract Serialization Tests & Full Verification>`
-- **Target File(s):** `<tests/SpeakingMatrix.Application.Tests/...>`
+- **Target File(s):** `<tests/DailySpeak.Application.Tests/...>`
 - **Parameters / Props:** `<HTTP test client requests covering happy + negative paths>`
 - **Returns / UI States:** `<Actual serialized JSON asserted 100% against contracts/openapi.yaml>`
 - **Errors:** `<Verified 400/401/403/404 error envelope conformance>`

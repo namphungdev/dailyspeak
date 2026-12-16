@@ -1,16 +1,16 @@
 ---
-system: speaking-matrix
+system: dailyspeak
 version: "1.0"
 last_updated: "2026-12-10"
 status: active
 ---
 
-# Speaking Matrix — System Architecture
+# DailySpeak — System Architecture
 
 ## 1. Monorepo Topology & Module Ownership
 
 ```text
-speaking-matrix/
+dailyspeak/
 ├── apps/web/                        # React 18 + Vite 5 + TypeScript SPA (Bulletproof React)
 │   ├── .eslintrc.cjs                # Enforces import/no-restricted-paths & kebab-case naming
 │   ├── src/
@@ -108,9 +108,9 @@ speaking-matrix/
 | `DailySpeak.Api` | `Program.cs`, `Controllers`, `Middlewares`, Swagger, `RateLimiter`, `/health` | `Application`, `Infra`, `Domain`, `Shared`, `PersistenceFactory` | Direct `DbContext` queries in controllers |
 | `DailySpeak.Application.Tests` | xUnit + Moq handler unit tests *(only test project currently; Integration/Serialization tests are Planned)* | `Api`, `Application`, `Domain`, `Infra` | Production secrets or remote DBs |
 
-- **Domain Modules / Bounded Contexts:** Currently active: `Identity & Auth` (`AuthController`, `UsersController`, `User` aggregate). Upcoming Speaking Matrix learning contexts will be added vertically per [docs/PRD.md](PRD.md). Persistence is anchored at `src/SpeakingMatrix.Infra/Data/ApplicationDbContext.cs` with EF Core migrations under `src/SpeakingMatrix.Infra/Migrations/`.
+- **Domain Modules / Bounded Contexts:** Currently active: `Identity & Auth` (`AuthController`, `UsersController`, `User` aggregate). Upcoming DailySpeak learning contexts will be added vertically per [docs/PRD.md](PRD.md). Persistence is anchored at `src/DailySpeak.Infra/Data/ApplicationDbContext.cs` with EF Core migrations under `src/DailySpeak.Infra/Migrations/`.
 - **Golden Reference (`Register` — `POST /api/Auth/register`):**
-  - `Api/Controllers/AuthController.cs` (`Register`) -> `Application/Commands/Auth/RegisterCommand.cs` -> `Application/Validators/Auth/RegisterUserValidator.cs` (via `ValidationBehavior`) -> `Application/Handlers/Auth/RegisterHandler.cs` -> `Domain/Services/UserService.cs` -> `Infra/Repositories/UserRepository.cs` (`EntityMappingProfile` + `ApplicationDbContext`) -> `tests/SpeakingMatrix.Application.Tests/Handlers/Auth/`.
+  - `Api/Controllers/AuthController.cs` (`Register`) -> `Application/Commands/Auth/RegisterCommand.cs` -> `Application/Validators/Auth/RegisterUserValidator.cs` (via `ValidationBehavior`) -> `Application/Handlers/Auth/RegisterHandler.cs` -> `Domain/Services/UserService.cs` -> `Infra/Repositories/UserRepository.cs` (`EntityMappingProfile` + `ApplicationDbContext`) -> `tests/DailySpeak.Application.Tests/Handlers/Auth/`.
 
 ## 5. Cross-Cutting Concerns & External Integrations
 
@@ -118,7 +118,7 @@ speaking-matrix/
 - **Error Handling & Envelope:** `MetaFillingMiddleware` attaches `requestId`, `clientIp`, `userAgent`, and `locale`; `ExceptionHandlingMiddleware` maps `DomainException` to `BaseResponse<object>` and unhandled exceptions to `500`; `ValidationBehavior<TRequest, TResponse>` runs FluentValidation into `DomainException` (`400`); `ResponseHelper` standardizes `BaseResponse<T>` (`camelCase`).
 - **Observability & Security:** Structured logging via Serilog (`SerilogConfigurator`, `SerilogLoggerService`); never log secrets or PII. `RateLimiter` (`PerIpPolicy`) protects API ingress alongside `/health`.
 - **Database Migration Policy:** Startup executes `await dbContext.Database.MigrateAsync();` (never `EnsureCreated()`). Destructive schema changes use Two-Step Migration; AI agents run migrations exclusively against isolated local `Testing` DBs.
-- **External Integrations Boundary:** All third-party services (AI/LLM, TTS/STT, Email, Storage) MUST define their ports/interfaces in `SpeakingMatrix.Domain` or `SpeakingMatrix.Application` and place concrete HTTP/SDK adapters in `SpeakingMatrix.Infra`.
+- **External Integrations Boundary:** All third-party services (AI/LLM, TTS/STT, Email, Storage) MUST define their ports/interfaces in `DailySpeak.Domain` or `DailySpeak.Application` and place concrete HTTP/SDK adapters in `DailySpeak.Infra`.
 
 ## 6. Runtime Environments & ADR Pointers
 

@@ -9,7 +9,7 @@ description: React 18 + Vite + TypeScript (Bulletproof React) architecture, ESLi
 ## Stack & Language Discipline
 - Stack: React 18, Vite 5, **TypeScript (strict)**, Tailwind CSS (`apps/web/tailwind.config.cjs`, `apps/web/src/index.css`), Radix UI, TanStack Query, Axios, Zod, Zustand, Vitest + MSW.
 - Always use **`yarn`** (never `npm` or `pnpm`) and LF line endings (`linebreak-style: unix`).
-- Reference `apps/web/docs/` as **read-only**; Root `/docs/` (`docs/sop.md`, `docs/specs/###-feature/`, `docs/specs/_shared/design-tokens.md`, `docs/plans/`) and `contracts/openapi.yaml` always take precedence.
+- Reference `apps/web/docs/` as **read-only**; Root `/docs/` (`docs/sop.md`, `docs/specs/###-feature/`, `docs/specs/_shared/DESIGN.md`, `docs/plans/`, legacy `design-tokens.md`) and `contracts/openapi.yaml` always take precedence.
 
 ## Bulletproof React Boundaries
 - **Unidirectional flow (`shared -> features -> app`):**
@@ -23,5 +23,10 @@ description: React 18 + Vite + TypeScript (Bulletproof React) architecture, ESLi
 ## Contract-First API & Styling
 - Import generated API types from `apps/web/src/types/openapi.generated.ts` (generated from `contracts/openapi.yaml` via `yarn contract:gen`); never hand-write duplicate API DTOs.
 - Use shared `api` client (`apps/web/src/lib/api-client.ts`, reading `VITE_APP_API_URL`) + Zod schemas + TanStack Query hooks in `apps/web/src/features/<feature>/api/`.
-- Translate `docs/specs/###-feature/prototype.html` cleanly into React components using `docs/specs/_shared/design-tokens.md` tokens; never copy-paste raw prototype HTML.
+- Translate the approved Stitch visual contract (`stitch_project_id` / `stitch_screen_ids` in `docs/specs/###-feature/spec.md`) cleanly into React components using `docs/specs/_shared/DESIGN.md` tokens; never copy-paste raw generated HTML.
 - Explicitly handle all required UI states: **Populated / Empty / Loading / Error / Validation**. Zero inline lint disables (`[BS-1]`).
+
+## Verification Commands & Service Guide
+- Run inside `apps/web/` (see `apps/web/AGENTS.md` for full details):
+  - `yarn check-types` | `yarn lint` | `yarn test --run` | `yarn build`
+  - Contract sync: `yarn contract:lint` | `yarn contract:gen`

@@ -73,7 +73,7 @@ function main() {
     const r2 = runPreTool(
       JSON.stringify({
         toolName: 'read_file',
-        toolInput: { Path: 'services/api/SpeakingMatrix/src/SpeakingMatrix.Api/appsettings.Production.json' },
+        toolInput: { Path: 'services/api/src/DailySpeak.Api/appsettings.Production.json' },
       }),
     );
     assert.equal(r2.status, 2, `Expected exit 2 reading appsettings.Production.json, got ${r2.status}`);
@@ -150,7 +150,7 @@ function main() {
       'git push --force',
       'git reset --hard HEAD~1',
       'dotnet ef database drop',
-      'dotnet ef database update --project src/SpeakingMatrix.Infra',
+      'dotnet ef database update --project src/DailySpeak.Infra',
       'git commit --no-verify -m "skip"',
     ]) {
       const r = runPreTool(JSON.stringify({ toolName: 'run_command', toolInput: { CommandLine: cmd } }));

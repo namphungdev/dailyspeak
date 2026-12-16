@@ -71,8 +71,8 @@ function main() {
   if (targets.length === 0) {
     targets = [
       path.join(rootDir, 'apps', 'web', 'src'),
-      path.join(rootDir, 'services', 'api', 'SpeakingMatrix', 'src'),
-      path.join(rootDir, 'services', 'api', 'SpeakingMatrix', 'tests'),
+      path.join(rootDir, 'services', 'api', 'src'),
+      path.join(rootDir, 'services', 'api', 'tests'),
     ];
   }
 

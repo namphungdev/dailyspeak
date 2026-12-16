@@ -92,7 +92,7 @@ Tài liệu này hướng dẫn cách vận hành quy trình **Contract-First So
   4. Kiểm tra link từ `AGENTS.md` và chạy check `doc-garden-links`, `context-budget`.
 - **Gate cần chốt:** **PRD Scope Lock** (xác nhận vision, Capability Map, MVP cutline, Out-of-Scope).
 - **Ví dụ lệnh gọi:**
-  > *"Dùng skill `np-prd` để khởi tạo `docs/PRD.md` cho sản phẩm Speaking Matrix trên nhánh `docs/prd-init`."*
+  > *"Dùng skill `np-prd` để khởi tạo `docs/PRD.md` cho sản phẩm DailySpeak trên nhánh `docs/prd-init`."*
 
 ---
 

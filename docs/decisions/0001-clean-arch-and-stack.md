@@ -9,7 +9,7 @@ supersedes: null
 # ADR 0001: Clean Architecture .NET 10 Backend, Bulletproof React Frontend, Package Pinning & Isolated Test DB
 
 ## Context
-Speaking Matrix is a full-stack monorepo combining a React 18 + Vite + TypeScript frontend (`apps/web`) and a .NET 10 Web API backend (`services/api/SpeakingMatrix`). To preserve long-term maintainability, avoid commercial license drift, and allow automated Step 5/6 verification without touching remote MonsterASP SQL Server databases, core stack and boundary invariants must be recorded formally.
+DailySpeak is a full-stack monorepo combining a React 18 + Vite + TypeScript frontend (`apps/web`) and a .NET 10 Web API backend (`services/api`). To preserve long-term maintainability, avoid commercial license drift, and allow automated Step 5/6 verification without touching remote MonsterASP SQL Server databases, core stack and boundary invariants must be recorded formally.
 
 ## Decision
 1. **Backend 6-Layer Dependency Matrix:** Enforce `Shared -> Domain -> Application -> Infra / PersistenceFactory -> Api`. `Domain` must not reference EF Core or AspNetCore; `Application` must not reference `Infra`, `PersistenceFactory`, `Api`, or `Microsoft.AspNetCore.Mvc`.

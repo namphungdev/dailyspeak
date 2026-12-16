@@ -49,7 +49,7 @@ function main() {
 
   const ext = path.extname(absPath).toLowerCase();
   if (ext === '.cs') {
-    const apiDir = path.join(REPO_ROOT, 'services', 'api', 'SpeakingMatrix');
+    const apiDir = path.join(REPO_ROOT, 'services', 'api');
     if (fs.existsSync(path.join(apiDir, 'DailySpeak.sln'))) {
       const rel = path.relative(apiDir, absPath);
       spawnSync('dotnet', ['format', 'DailySpeak.sln', '--include', rel, '--verbosity', 'quiet'], {

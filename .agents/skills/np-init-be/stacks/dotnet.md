@@ -6,7 +6,7 @@ Deterministic Windows PowerShell workflow for scaffolding, configuring secrets, 
 
 - **Template Repo:** `https://github.com/namphungdev/dotnet-CleanArchMediatR-template.git`
 - **Template Short Name:** `cleanarch-mediatr`
-- **Naming Convention:** `<ProjectName>` MUST be `PascalCase` (e.g., `SpeakingMatrix`).
+- **Naming Convention:** `<ProjectName>` MUST be `PascalCase` (e.g., `DailySpeak`).
 - **Default Target Path:** `services/api/<ProjectName>`
 - **Template `appsettings.json` Defaults:**
   - `Database:Provider = "SQLite"`

@@ -45,7 +45,7 @@ All `src/` projects and `tests/` follow strict unidirectional dependencies:
   - Place handler unit tests in `tests/DailySpeak.Application.Tests/Handlers/<Feature>/<HandlerName>Tests.cs` using xUnit `[Fact]` and `Moq` mocks for domain services/dependencies.
 
 ## 4. Commands
-Run all commands from the repository root:
+Run all commands from `services/api/`:
 
 ```bash
 # Restore & Build
