@@ -50,9 +50,9 @@ function main() {
   const ext = path.extname(absPath).toLowerCase();
   if (ext === '.cs') {
     const apiDir = path.join(REPO_ROOT, 'services', 'api', 'SpeakingMatrix');
-    if (fs.existsSync(path.join(apiDir, 'SpeakingMatrix.sln'))) {
+    if (fs.existsSync(path.join(apiDir, 'DailySpeak.sln'))) {
       const rel = path.relative(apiDir, absPath);
-      spawnSync('dotnet', ['format', 'SpeakingMatrix.sln', '--include', rel, '--verbosity', 'quiet'], {
+      spawnSync('dotnet', ['format', 'DailySpeak.sln', '--include', rel, '--verbosity', 'quiet'], {
         cwd: apiDir,
         stdio: 'ignore',
       });

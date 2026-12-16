@@ -250,8 +250,8 @@ node harness/checks/skills-validate.mjs
 node harness/checks/context-budget.mjs
 
 # Backend (.NET 10)
-dotnet build services/api/SpeakingMatrix/SpeakingMatrix.sln --nologo -v q
-dotnet test services/api/SpeakingMatrix/SpeakingMatrix.sln --no-build --nologo -v q
+dotnet build services/api/DailySpeak.sln --nologo -v q
+dotnet test services/api/DailySpeak.sln --no-build --nologo -v q
 
 # Frontend (chạy trong apps/web/)
 yarn contract:lint

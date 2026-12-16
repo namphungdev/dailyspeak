@@ -32,7 +32,7 @@ baseline_commit: "<git rev-parse HEAD>"
 
 ```plantuml
 @startuml
-package "services/api/SpeakingMatrix" {
+package "services/api" {
   component "<Controller> [MODIFIED]" as Api
   component "<Command/Query Handler + Validator> [NEW]" as App
   component "<Domain Entity / Interface> [NEW]" as Domain

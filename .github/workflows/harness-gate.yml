@@ -84,8 +84,8 @@ jobs:
       - name: Build & Test Backend Solution
         working-directory: services/api/SpeakingMatrix
         run: |
-          dotnet build SpeakingMatrix.sln --nologo -v q
-          dotnet test SpeakingMatrix.sln --no-build --nologo -v q
+          dotnet build DailySpeak.sln --nologo -v q
+          dotnet test DailySpeak.sln --no-build --nologo -v q
 
   frontend-verify:
     name: frontend-verify

@@ -19,8 +19,8 @@ Apply these rules strictly when executing an approved Step 5 Backend & Database 
 
 ## 3. Verification Commands (Resolve Dynamically From `services/api/AGENTS.md`)
 Always resolve and run the exact BE verification commands declared in `services/api/AGENTS.md`:
-- Backend build (`dotnet build services/api/SpeakingMatrix/SpeakingMatrix.sln --nologo -v q`)
-- Unit tests, isolated Testing DB integration tests, and **Runtime Contract Serialization Tests** (`dotnet test services/api/SpeakingMatrix/SpeakingMatrix.sln --no-build --nologo -v q`)
+- Backend build (`dotnet build services/api/DailySpeak.sln --nologo -v q`)
+- Unit tests, isolated Testing DB integration tests, and **Runtime Contract Serialization Tests** (`dotnet test services/api/DailySpeak.sln --no-build --nologo -v q`)
 - Harness checks (`arch-boundaries`, `no-inline-disables`, `tests-not-weakened`, `secrets-and-paths`, `openapi-ref-allowlist`)
 
 Confirm `exit 0` across every command with zero coverage regression and zero `[BS-1]` suppressions (`#pragma warning disable`).

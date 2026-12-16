@@ -28,17 +28,17 @@ speaking-matrix/
 │   ├── generators/                  # Plop code generators (`yarn generate`)
 │   ├── e2e/                         # Playwright end-to-end tests
 │   └── docs/                        # Read-only template reference (root /docs/ always wins)
-├── services/api/SpeakingMatrix/     # .NET 10 Clean Architecture + MediatR Web API
-│   ├── SpeakingMatrix.sln
+├── services/api/                    # .NET 10 Clean Architecture + MediatR Web API
+│   ├── DailySpeak.sln
 │   ├── src/
-│   │   ├── SpeakingMatrix.Shared/             # Cross-layer constants (UtilConstant)
-│   │   ├── SpeakingMatrix.Domain/             # Entities, AggregateRoot, Exceptions, Interfaces, Services, Facades
-│   │   ├── SpeakingMatrix.Application/        # CQRS Commands/Queries, Handlers, Validators, Behaviors, DTOs
-│   │   ├── SpeakingMatrix.Infra/              # ApplicationDbContext, Migrations, *Entity, AutoMapper, Repositories, Auth, Serilog
-│   │   ├── SpeakingMatrix.PersistenceFactory/ # DatabaseFactory (MSSQL / PostgreSQL / SQLite) + EF HealthChecks
-│   │   └── SpeakingMatrix.Api/                # Program.cs, Controllers, Middlewares, Swagger, RateLimiter
+│   │   ├── DailySpeak.Shared/             # Cross-layer constants (UtilConstant)
+│   │   ├── DailySpeak.Domain/             # Entities, AggregateRoot, Exceptions, Interfaces, Services, Facades
+│   │   ├── DailySpeak.Application/        # CQRS Commands/Queries, Handlers, Validators, Behaviors, DTOs
+│   │   ├── DailySpeak.Infra/              # ApplicationDbContext, Data/Migrations, *Entity, AutoMapper, Repositories, Auth, Serilog
+│   │   ├── DailySpeak.PersistenceFactory/ # DatabaseFactory (MSSQL / PostgreSQL / SQLite) + EF HealthChecks
+│   │   └── DailySpeak.Api/                # Program.cs, Controllers, Middlewares, Swagger, RateLimiter
 │   └── tests/
-│       └── SpeakingMatrix.Application.Tests/  # xUnit + Moq handler unit tests
+│       └── DailySpeak.Application.Tests/  # xUnit + Moq handler unit tests
 ├── contracts/
 │   └── openapi.yaml                 # Single Canonical API Contract (Living Truth)
 ├── harness/                         # checks/, fixtures/, hooks/, scripts/, checks.tsv, policy.yaml
@@ -50,7 +50,7 @@ speaking-matrix/
 | Area | Owner / Purpose | Boundary Rule | Local Guide |
 | :--- | :--- | :--- | :--- |
 | `apps/web/` | Consumer UI, client state, MSW contract mocks | Imports generated OpenAPI types; no hand-written API DTOs | [apps/web/AGENTS.md](../apps/web/AGENTS.md) |
-| `services/api/SpeakingMatrix/` | Domain logic, EF Core persistence, HTTP API | Internal Domain/Application decoupled from API schema | [services/api/AGENTS.md](../services/api/AGENTS.md) |
+| `services/api/` | Domain logic, EF Core persistence, HTTP API | Internal Domain/Application decoupled from API schema | [services/api/AGENTS.md](../services/api/AGENTS.md) |
 | `contracts/` | Authoritative REST contract ([openapi.yaml](../contracts/openapi.yaml)) | Frozen in Step 3 before FE/BE coding | [AGENTS.md](../AGENTS.md) |
 | `harness/` | Deterministic 0-token checks & Layer 2 hooks | Immutable protected path for agents | [AGENTS.md](../AGENTS.md) |
 | `.agents/skills/` | Canonical `np-*` & workflow skills | Synced via `harness/scripts/sync-adapters.mjs` | [AGENTS.md](../AGENTS.md) |
@@ -62,17 +62,17 @@ speaking-matrix/
 [React 18 SPA (apps/web)]
    │  HTTP/JSON (Axios + openapi.generated.ts)
    ▼
-[SpeakingMatrix.Api]  (MetaFilling -> ExceptionHandling -> JwtBearer + RateLimiter -> Controller)
+[DailySpeak.Api]  (MetaFilling -> ExceptionHandling -> JwtBearer + RateLimiter -> Controller)
    │  IMediator.Send(Command/Query)
    ▼
-[SpeakingMatrix.Application]  (ValidationBehavior -> Handler -> Domain Services/Interfaces)
+[DailySpeak.Application]  (ValidationBehavior -> Handler -> Domain Services/Interfaces)
    │  Repository Interfaces
    ▼
-[SpeakingMatrix.Infra + PersistenceFactory]  (AutoMapper EntityMappingProfile -> ApplicationDbContext -> DB)
+[DailySpeak.Infra + PersistenceFactory]  (AutoMapper EntityMappingProfile -> ApplicationDbContext -> DB)
 ```
 
 - **Contract-First Pipeline:** [contracts/openapi.yaml](../contracts/openapi.yaml) -> offline lint (`yarn contract:lint` via `@redocly/cli`) -> typegen (`yarn contract:gen` via `openapi-typescript` -> `apps/web/src/types/openapi.generated.ts`) -> Step 4 MSW v2 mocks (`apps/web/src/testing/mocks/`) -> Step 5 BE API boundary mapping (`Controllers` + `Application/DTOs`).
-- **Runtime Serialization Verification:** **Planned (Step 5)** — no Integration or Runtime Contract Serialization test project exists yet (`services/api/SpeakingMatrix/tests/` currently contains only `SpeakingMatrix.Application.Tests` unit tests).
+- **Runtime Serialization Verification:** **Planned (Step 5)** — no Integration or Runtime Contract Serialization test project exists yet (`services/api/tests/` currently contains only `DailySpeak.Application.Tests` unit tests).
 - **No Reverse Overwrite:** Runtime Swagger/OpenAPI (`AddOpenApi()` / `Swashbuckle.AspNetCore`) is strictly read-only documentation and MUST NEVER overwrite [contracts/openapi.yaml](../contracts/openapi.yaml).
 
 ## 3. Frontend Architecture & Boundaries (`apps/web/`)
@@ -96,17 +96,17 @@ speaking-matrix/
   - Browser/hardware API hooks (Web Speech, MediaRecorder, AudioContext) MUST live in `src/lib/` or `src/hooks/`, never in `features/<name>/api/`.
   - Never hand-write duplicate API DTOs; import directly from `src/types/openapi.generated.ts`.
 
-## 4. Backend Architecture & Layer Dependency Rules (`services/api/SpeakingMatrix/`)
+## 4. Backend Architecture & Layer Dependency Rules (`services/api/`)
 
 | Layer | Responsibility | Actual / Allowed Dependencies | Forbidden |
 | :--- | :--- | :--- | :--- |
-| `SpeakingMatrix.Shared` | Cross-layer constants (`UtilConstant`) | None | EF Core, AspNetCore, other projects |
-| `SpeakingMatrix.Domain` | `AggregateRoot<T>`, entities, `Result`, domain exceptions, interfaces, domain services/facades | None currently *(Clean Arch allows `Shared`)* | EF Core, AspNetCore, `Infra`, `Application` |
-| `SpeakingMatrix.Application` | MediatR (`12.5.0`) commands/queries/handlers, `ValidationBehavior`, FluentValidation, `DTOs`, `ResponseHelper` | `Domain`, `Shared` | `Infra`, `PersistenceFactory`, `Api`, `Microsoft.AspNetCore.Mvc` |
-| `SpeakingMatrix.Infra` | `ApplicationDbContext`, `Migrations/`, `*Entity`, AutoMapper (`14.0.0`) `EntityMappingProfile`, repositories, `JwtTokenGenerator`, Serilog | `Domain`, `Shared` | `Api` |
-| `SpeakingMatrix.PersistenceFactory` | `DatabaseFactory` (`MSSQL` / `PostgreSQL` / `SQLite`) & EF HealthChecks | `Infra`, `Shared` | `Api` |
-| `SpeakingMatrix.Api` | `Program.cs`, `Controllers`, `Middlewares`, Swagger, `RateLimiter`, `/health` | `Application`, `Infra`, `Domain`, `Shared`, `PersistenceFactory` | Direct `DbContext` queries in controllers |
-| `SpeakingMatrix.Application.Tests` | xUnit + Moq handler unit tests *(only test project currently; Integration/Serialization tests are Planned)* | `Api`, `Application`, `Domain`, `Infra` | Production secrets or remote DBs |
+| `DailySpeak.Shared` | Cross-layer constants (`UtilConstant`) | None | EF Core, AspNetCore, other projects |
+| `DailySpeak.Domain` | `AggregateRoot<T>`, entities, `Result`, domain exceptions, interfaces, domain services/facades | None currently *(Clean Arch allows `Shared`)* | EF Core, AspNetCore, `Infra`, `Application` |
+| `DailySpeak.Application` | MediatR (`12.5.0`) commands/queries/handlers, `ValidationBehavior`, FluentValidation, `DTOs`, `ResponseHelper` | `Domain`, `Shared` | `Infra`, `PersistenceFactory`, `Api`, `Microsoft.AspNetCore.Mvc` |
+| `DailySpeak.Infra` | `ApplicationDbContext`, `Data/Migrations/`, `*Entity`, AutoMapper (`14.0.0`) `EntityMappingProfile`, repositories, `JwtTokenGenerator`, Serilog | `Domain`, `Shared` | `Api` |
+| `DailySpeak.PersistenceFactory` | `DatabaseFactory` (`MSSQL` / `PostgreSQL` / `SQLite`) & EF HealthChecks | `Infra`, `Shared` | `Api` |
+| `DailySpeak.Api` | `Program.cs`, `Controllers`, `Middlewares`, Swagger, `RateLimiter`, `/health` | `Application`, `Infra`, `Domain`, `Shared`, `PersistenceFactory` | Direct `DbContext` queries in controllers |
+| `DailySpeak.Application.Tests` | xUnit + Moq handler unit tests *(only test project currently; Integration/Serialization tests are Planned)* | `Api`, `Application`, `Domain`, `Infra` | Production secrets or remote DBs |
 
 - **Domain Modules / Bounded Contexts:** Currently active: `Identity & Auth` (`AuthController`, `UsersController`, `User` aggregate). Upcoming Speaking Matrix learning contexts will be added vertically per [docs/PRD.md](PRD.md). Persistence is anchored at `src/SpeakingMatrix.Infra/Data/ApplicationDbContext.cs` with EF Core migrations under `src/SpeakingMatrix.Infra/Migrations/`.
 - **Golden Reference (`Register` — `POST /api/Auth/register`):**
