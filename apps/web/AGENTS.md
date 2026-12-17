@@ -1,9 +1,9 @@
 # Web Frontend Agent Instructions (`apps/web`)
 
 ## 1. Project Overview & Documentation Boundary
-- **App:** Speaking Matrix Frontend (`apps/web/`) — **React 18 + Vite 5 + TypeScript (strict)** based on **Bulletproof React**, managed with **`yarn`**.
+- **App:** DailySpeak Frontend (`apps/web/`) — **React 18 + Vite 5 + TypeScript (strict)** based on **Bulletproof React**, managed with **`yarn`**.
 - **Read-Only Template Reference (`apps/web/docs/`):** `project-structure.md`, `components-styling.md`, `state-and-api.md`, `testing.md`. Use only to look up template patterns; **NEVER** store business specs, contracts, prototypes, or plans here.
-- **SSOT & Precedence:** Canonical API contract lives at [contracts/openapi.yaml](../../contracts/openapi.yaml); feature specs and visual contracts live at `docs/specs/###-feature/{spec.md,prototype.html}`; shared tokens live at [docs/specs/_shared/design-tokens.md](../../docs/specs/_shared/design-tokens.md); execution plans live at `docs/plans/YYYYMMDD-HHMM-<feature>.md`. Root `/docs/` always overrides `apps/web/docs/`.
+- **SSOT & Precedence:** Canonical API contract lives at [contracts/openapi.yaml](../../contracts/openapi.yaml); feature specs live at `docs/specs/###-feature/spec.md` with Stitch visual contracts (`stitch_project_id` / `stitch_screen_ids`); shared design system lives at `docs/specs/_shared/DESIGN.md` (legacy tokens: [docs/specs/_shared/design-tokens.md](../../docs/specs/_shared/design-tokens.md)); execution plans live at `docs/plans/YYYYMMDD-HHMM-<feature>.md`. Root `/docs/` always overrides `apps/web/docs/`.
 - **Plan Approval Gate:** Follow `docs/sop.md` Step 4 (`Plan Tasks -> Human Approval -> Execute`) before editing `apps/web/src/`.
 
 ## 2. Tech Stack

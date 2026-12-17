@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Speaking Matrix API
+  title: DailySpeak API
   version: 0.1.0
   description: >
-    Single Canonical API Contract (Living Truth) for Speaking Matrix.
+    Single Canonical API Contract (Living Truth) for DailySpeak.
     Updated strictly through Step 3 (np-contract-freeze) or the 7-Step Contract
     Change Protocol (np-contract-change). Backend Swagger/OpenAPI tooling must
     never overwrite this file.

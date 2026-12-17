@@ -1,4 +1,4 @@
-# Speaking Matrix — Product Requirements Document (PRD)
+# DailySpeak — Product Requirements Document (PRD)
 
 > **Status:** Draft Skeleton — Run `np-prd` (Tier 1 Project Initialization) to interview, author, and lock the canonical product requirements. Seed domain notes from the legacy setup are preserved locally in `.work/prd-seed-notes/` (gitignored).
 
