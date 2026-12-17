@@ -11,7 +11,7 @@ baseline_commit: "<git rev-parse HEAD>"
 # Implementation Plan: <Feature Title> (Step 4 — Frontend)
 
 - **Feature Spec:** `docs/specs/<###-feature>/spec.md`
-- **Visual Contract:** Approved Stitch Screens (`stitch_project_id` / `stitch_screen_ids` in `spec.md`) + `docs/specs/_shared/DESIGN.md`
+- **Visual Contract:** Approved Stitch Screens (`stitch_project_id` / `stitch_screen_ids` in `spec.md`) + `docs/specs/_shared/DESIGN.md` (or `docs/specs/_shared/design-tokens.md` fallback)
 - **Canonical API Contract:** `contracts/openapi.yaml`
 - **Created:** `YYYY-MM-DD HH:MM`
 - **Rollback Checkpoint (Stamped at Step 6):** `TBD (Git Commit Hash / Tag: checkpoint/<feature>-vX.Y)`
@@ -87,16 +87,26 @@ Hook --> Types
 
 - **Not Changing:** `<Explicit list of adjacent files/modules intentionally left untouched>`
 
-## 5. UI States & Contract Error Mapping
+## 5. Codebase Context & Reuse Anchors
+
+- `<apps/web/src/...>` — `<Existing component/hook/route/test pattern to mirror or reuse>`
+
+## 6. UI States & Test / Edge-Case Data Matrix
 
 - **Populated / Empty / Loading:** `<Component & skeleton mapping>`
 - **Error & Validation Mapping:** `<Contract error envelope fields -> UI banners & inline field messages>`
 
-## 6. Architectural Decisions (Optional — Include Only If Applicable)
+| Scenario | Mock / Input Payload | Expected UI / Assertion |
+| :--- | :--- | :--- |
+| Happy path | `<representative valid payload>` | `<populated state / success feedback>` |
+| Empty / Boundary | `<empty list or min/max boundary>` | `<empty state / disabled guard>` |
+| Error (`400`/`401`/`403`/`404`) | `<contract BaseErrorResponse payload>` | `<inline error / banner + retry / auth redirect>` |
+
+## 7. Architectural Decisions (Optional — Include Only If Applicable)
 
 - **Decision:** `<Topic>` — Option A `(Recommended)` vs. Option B (pros, cons, reversibility).
 
-## 7. Revision History
+## 8. Revision History
 
 | Revision | Date | Summary of Human Feedback & Changes |
 | :--- | :--- | :--- |

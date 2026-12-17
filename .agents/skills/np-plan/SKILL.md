@@ -36,7 +36,7 @@ Whenever scope, `task_type`, or an architectural trade-off is ambiguous:
 
 ### Step 0: Preflight & Model Advisory
 1. Verify the active Git branch is a dedicated feature branch (`feat/*`) and **NOT** a protected trunk branch declared in `harness/policy.yaml`.
-2. Verify mandatory locked inputs exist: `docs/specs/<###-feature>/spec.md` and `contracts/openapi.yaml` (plus `stitch_project_id` / `stitch_screen_ids` in `spec.md` and `docs/specs/_shared/DESIGN.md` for `frontend`, or `.work/<###-feature>/db-design.md` for `backend`).
+2. Verify mandatory locked inputs exist: `docs/specs/<###-feature>/spec.md` and `contracts/openapi.yaml` (plus `stitch_project_id` / `stitch_screen_ids` in `spec.md` and `docs/specs/_shared/DESIGN.md` — or `docs/specs/_shared/design-tokens.md` fallback — for `frontend`, or `.work/<###-feature>/db-design.md` for `backend`).
 3. Print the 1-line model advisory at the start of the turn:
    > *Recommended model for `np-plan`: **Neon** (or **Carbon** for complex backend transactions; switch in your host model selector if currently on a lighter tier).*
 
@@ -50,8 +50,8 @@ Whenever scope, `task_type`, or an architectural trade-off is ambiguous:
 
 ### Step 2: Scoped Tier 3 Context & Effort Budget
 1. Load `docs/decisions/INDEX.md` and **only** the Tier 3 resources matching `task_type` (never cross-read unrelated stack directories):
-   - **`frontend`:** `apps/web/AGENTS.md`, `docs/specs/<###-feature>/spec.md`, `docs/specs/_shared/DESIGN.md`, approved Stitch screens (via Stitch MCP), [Plan Review Contract](references/plan-review-contract.md), [FE & BE Planning Rules](references/fe-be-planning-rules.md), and [FE Plan Template](assets/fe-plan-template.md).
-   - **`backend`:** `services/api/AGENTS.md`, `.work/<###-feature>/db-design.md`, [Plan Review Contract](references/plan-review-contract.md), [FE & BE Planning Rules](references/fe-be-planning-rules.md), and [BE Plan Template](assets/be-plan-template.md).
+   - **`frontend`:** `apps/web/AGENTS.md`, `docs/specs/<###-feature>/spec.md`, `docs/specs/_shared/DESIGN.md` (or `docs/specs/_shared/design-tokens.md` fallback), approved Stitch screens (via Stitch MCP), [Plan Review Contract](references/plan-review-contract.md), [FE & BE Planning Rules](references/fe-be-planning-rules.md), [FE Plan Template](assets/fe-plan-template.md), and [Session Context Template](assets/context-template.md).
+   - **`backend`:** `services/api/AGENTS.md`, `.work/<###-feature>/db-design.md`, [Plan Review Contract](references/plan-review-contract.md), [FE & BE Planning Rules](references/fe-be-planning-rules.md), [BE Plan Template](assets/be-plan-template.md), and [Session Context Template](assets/context-template.md).
 2. Declare an **Effort Budget** before inspecting source files:
    - `small` (1–3 files): at most 6 file reads, at most 3 searches.
    - `medium` (4–10 files): at most 12 file reads, at most 6 searches.
@@ -65,7 +65,8 @@ Create a new append-only file at `docs/plans/YYYYMMDD-HHMM-<feature>-fe.md` (for
 3. **Component Diagram (PlantUML Text):** One minimal `plantuml` fenced code block marking `NEW`, `MODIFIED`, and `REUSED` elements. **NEVER** build an HTML viewer or standalone diagram app.
 4. **Unit Contracts & Atomic Tasks (`FE-1..FE-n` or `BE-1..BE-n`):** Every unit (component/hook for FE; entity/MediatR handler/endpoint for BE) MUST document: Parameters/Props, Returns/UI States, Errors, Side Effects, **Duplication Check** (exact repo search query proving no duplicate utility/component/handler), and **Performance / Concurrency Notes** (N+1 queries, transaction scope, unnecessary re-renders).
 5. **Affected Files & File Budget (Granularity Gate):** Table of created/modified files with justification for every new file, comparison of new-file count against one existing anchor module in the repo, and an explicit **Not Changing** list.
-6. **Architectural Decisions (Only When Meaningful Trade-Offs Exist):** Concise options with pros, cons, reversibility, and a `(Recommended)` choice.
+6. **Codebase Context & Test Data Matrix:** Concise list of 3–6 reused anchor files/symbols discovered in Step 2 plus a compact Test & Edge-Case Data Matrix (happy, empty, boundary, 400/401/403/404 payloads) so `np-execute` avoids redundant repo scans.
+7. **Architectural Decisions (Only When Meaningful Trade-Offs Exist):** Concise options with pros, cons, reversibility, and a `(Recommended)` choice.
 
 ### Step 4: Completeness Self-Check
 Before presenting the plan, audit the drafted file:
@@ -78,11 +79,11 @@ Before presenting the plan, audit the drafted file:
 1. Present the plan file path and invite the Human to critique three high-leverage areas: **Duplication**, **Performance**, and **File Budget**.
 2. On Human feedback: increment `revision` in YAML frontmatter, update the plan in place, and append a concise entry under `## Revision History`.
 3. **3-Round Cap:** If the plan is still unapproved after 3 revision rounds, **HARD STOP**, preserve the file intact, and ask the Human for direct alignment.
-4. **On Explicit Approval:** Update YAML frontmatter `status: draft` -> `status: approved`. If the Human stated a durable, reusable engineering rule during review (not a local rename/nit), append it to `.work/<###-feature>/lessons-pending.md` with `confidence: dev_confirmed`.
+4. **On Explicit Approval:** Update YAML frontmatter `status: draft` -> `status: approved`. Write/refresh `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`, overwrite in place) using [Session Context Template](assets/context-template.md) capturing anchors, adopted/rejected decisions, environment gotchas, and the exact starting task for `np-execute`. If the Human stated a durable, reusable engineering rule during review (not a local rename/nit), append it to `.work/<###-feature>/lessons-pending.md` with `confidence: dev_confirmed`.
 
 ### Step 6: Hard Stop Gate (Gate 4a / Gate 5a)
 1. Stop completely. Do **NOT** begin writing production source code or running migrations.
-2. Output the approved plan file path (`docs/plans/YYYYMMDD-HHMM-<feature>-<fe|be>.md`) and instruct the Human to open a fresh chat session and invoke `np-execute` (recommending **Hydrogen**).
+2. Output the approved plan file path (`docs/plans/YYYYMMDD-HHMM-<feature>-<fe|be>.md`) and `.work/<###-feature>/CONTEXT.md`, and instruct the Human to open a fresh chat session and invoke `np-execute` (recommending **Hydrogen**).
 
 ## Guardrails
 
@@ -102,6 +103,7 @@ Stop and request explicit Human approval before changing `status` to `approved`:
 
 ### Required `[BS-4]` Handoff Summary
 - **Plan File:** `docs/plans/YYYYMMDD-HHMM-<feature>-<fe|be>.md` (`task_type`, `sop_step`, `status: approved`, `revision`).
+- **Session Context File:** `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`, ready for fresh-session `np-execute` bootstrap).
 - **Effort Budget & Anchor Comparison:** Budget tier used and new-file count vs. anchor module.
 - **Change Summary:** Output of `git diff --stat`.
 - **Next Station Recommendation:** Open a fresh session and invoke `np-execute` with the approved plan path (recommended model: **Hydrogen**).

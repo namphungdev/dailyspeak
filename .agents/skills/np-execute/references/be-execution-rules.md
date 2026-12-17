@@ -13,7 +13,7 @@ Apply these rules strictly when executing an approved Step 5 Backend & Database 
 ## 2. Database & Migration Safety (Isolated Testing DB Only)
 - Always apply migrations via `await dbContext.Database.MigrateAsync();` — **NEVER** use `EnsureCreated()`.
 - Generate migrations using the exact EF Core command declared in `services/api/AGENTS.md`.
-- Run and verify migrations **EXCLUSIVELY** against an isolated local `Testing` DB (`ASPNETCORE_ENVIRONMENT=Testing`): use local Docker MSSQL (`services/api/docker-compose.mssql.yml`) for SQL Server migrations (required when migrations contain SQL Server–specific DDL such as `nvarchar(max)` / `uniqueidentifier`), or isolated SQLite (`.work/test-dailyspeak.db`) only when migrations are SQLite-compatible.
+- Run and verify migrations **EXCLUSIVELY** against an **isolated local MSSQL `Testing` DB** (`ASPNETCORE_ENVIRONMENT=Testing`, `Database__Provider=MSSQL`) using Windows SQL Server LocalDB (`(localdb)\mssqllocaldb`), a dedicated local SQL Server test database, or local Docker MSSQL (`services/api/docker-compose.mssql.yml`). Do NOT run SQL Server migrations against SQLite (SQL Server DDL like `nvarchar(max)` fails on SQLite) or against remote MonsterASP/dev/prod databases.
 - **NEVER** run `dotnet ef database update` against remote, development, staging, or production databases, and **NEVER** run `dotnet ef database drop`, `DROP`, or `TRUNCATE`. Always provide the manual remote migration apply command in the Gate 5b handoff for Human execution post-merge.
 - Enforce **Two-Step Migration** for any destructive column/table removal (`Wave 1`: nullable + validation removal; `Wave 2`: separate post-soak PR to drop).
 

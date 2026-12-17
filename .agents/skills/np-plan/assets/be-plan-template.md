@@ -25,7 +25,7 @@ baseline_commit: "<git rev-parse HEAD>"
   - **Indexes / Constraints / Backfill:** `<Key indexes, FKs, unique constraints, and existing-row defaults>`
   - **Two-Step Migration Required?:** `No` | `Yes — Wave 1 Nullable Only (Wave 2 Drop Deferred)`
 - **Acceptance Gate Commands (resolved from `services/api/AGENTS.md` & `harness/checks.tsv`):**
-  - Backend build & unit/integration/serialization tests on isolated SQLite `.env.test` (`exit 0`)
+  - Backend build & unit/integration/serialization tests on isolated Local MSSQL `Testing` DB (LocalDB / Docker MSSQL) (`exit 0`)
   - `node harness/checks/run-all.mjs --phase pre-commit` (`exit 0`, including `arch-boundaries` and zero `[BS-1]` suppressions)
 
 ## 2. Component Diagram (PlantUML)
@@ -37,7 +37,7 @@ package "services/api" {
   component "<Command/Query Handler + Validator> [NEW]" as App
   component "<Domain Entity / Interface> [NEW]" as Domain
   component "<Repository + EF Migration> [NEW]" as Infra
-  database "Isolated SQLite Testing DB [REUSED]" as Db
+  database "Isolated Local MSSQL Testing DB [REUSED]" as Db
 }
 Api --> App
 App --> Domain
@@ -48,15 +48,15 @@ Infra --> Db
 
 ## 3. Unit Contracts & Atomic Tasks (Approve Before Coding)
 
-### - [ ] BE-1: `<Persistence Entities, Configurations & Isolated Testing DB Migration>`
-- **Target File(s):** `<src/DailySpeak.Infra/Entities/..., Migrations/...>`
+### - [ ] BE-1: `<Persistence Entities, Configurations & Isolated Local MSSQL Migration>`
+- **Target File(s):** `<src/DailySpeak.Infra/Entities/..., src/DailySpeak.Infra/Data/Configurations/..., src/DailySpeak.Infra/Data/Migrations/..., src/DailySpeak.Infra/Mapping/EntityMappingProfile.cs>`
 - **Parameters / Props:** `<Entity properties, column lengths/precisions, constraints>`
 - **Returns / UI States:** `<Persisted schema & deterministic Testing DB seed data>`
 - **Errors:** `<Unique/FK constraint handling>`
-- **Side Effects:** `<Schema migration applied ONLY via MigrateAsync() on isolated Testing DB>`
+- **Side Effects:** `<Schema migration applied ONLY via MigrateAsync() on isolated Local MSSQL Testing DB>`
 - **Duplication Check:** `<Exact search query confirming no existing entity/table duplicates this>`
 - **Performance / Concurrency Notes:** `<Query indexes, AsNoTracking() reads, optimistic concurrency if needed>`
-- **Verification:** `<Migration applies cleanly on isolated SQLite Testing DB>`
+- **Verification:** `<Migration applies cleanly on isolated Local MSSQL Testing DB (LocalDB / Docker MSSQL)>`
 
 ### - [ ] BE-2: `<Domain Models, CQRS Handlers & FluentValidation Rules>`
 - **Target File(s):** `<src/DailySpeak.Domain/..., src/DailySpeak.Application/...>`
@@ -68,8 +68,8 @@ Infra --> Db
 - **Performance / Concurrency Notes:** `<N+1 avoidance, single transaction boundary, cancellation tokens>`
 - **Verification:** `<Unit tests + arch-boundaries exit 0>`
 
-### - [ ] BE-3: `<API Boundary Controller, Mappers, AuthZ/Anti-IDOR & Structured Logs>`
-- **Target File(s):** `<src/DailySpeak.Api/Controllers/..., Mapping/...>`
+### - [ ] BE-3: `<API Boundary Controller, DI Registration, AuthZ/Anti-IDOR & Structured Logs>`
+- **Target File(s):** `<src/DailySpeak.Api/Controllers/..., src/DailySpeak.Api/Program.cs>`
 - **Parameters / Props:** `<Contract-aligned request payloads & authenticated claims>`
 - **Returns / UI States:** `<BaseResponse<T> matching contracts/openapi.yaml>`
 - **Errors:** `<400/401/403/404/409 contract error envelopes>`
@@ -99,17 +99,27 @@ Infra --> Db
 
 - **Not Changing:** `<Explicit list of adjacent layers/controllers/contracts intentionally left untouched>`
 
-## 5. Security, Observability & Serialization Checklist
+## 5. Codebase Context & Reuse Anchors
+
+- `<services/api/src/...>` — `<Existing controller/handler/repository/test pattern to mirror or reuse>`
+
+## 6. Security, Observability, Serialization & Test Data Matrix
 
 - **AuthN / AuthZ & Anti-IDOR:** `<Explicit role & server-side resource ownership checks per endpoint>`
 - **Structured Logging Events:** `<Key success/failure events logged without secrets or PII>`
 - **Runtime Serialization Coverage:** `<Endpoints and status codes verified against contracts/openapi.yaml>`
 
-## 6. Architectural Decisions (Optional — Include Only If Applicable)
+| Scenario | Request / Seed Data | Expected Status & Contract Response |
+| :--- | :--- | :--- |
+| Happy path | `<valid request payload + seeded DB state>` | `200`/`201` matching `contracts/openapi.yaml` |
+| Validation / Boundary | `<missing/invalid field or max length>` | `400` `BaseResponse` with `details` |
+| Auth / IDOR / Missing | `<missing token / other user resource / unknown ID>` | `401` / `403` / `404` contract error envelope |
+
+## 7. Architectural Decisions (Optional — Include Only If Applicable)
 
 - **Decision:** `<Topic>` — Option A `(Recommended)` vs. Option B (pros, cons, reversibility).
 
-## 7. Revision History
+## 8. Revision History
 
 | Revision | Date | Summary of Human Feedback & Changes |
 | :--- | :--- | :--- |

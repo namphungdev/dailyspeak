@@ -50,12 +50,22 @@ Rule: Always search symbols/paths first before reading full files, and halt disc
    - Table listing every created or modified file with a 1-line justification for every **NEW** file.
    - **Anchor Comparison:** Compare total new files planned against one comparable existing module in the repo (e.g., `apps/web/src/features/auth` or `AuthController` + handlers). Justify any count exceeding the anchor.
    - **Not Changing:** Explicit list of adjacent files/modules intentionally left untouched to prevent scope creep.
-5. **Architectural Decisions (Conditional):**
+5. **Codebase Context & Reuse Anchors:**
+   - Concise list of 3–6 existing files/symbols inspected during Step 2 (anchor components/hooks/handlers/tests and reusable helpers) so the fresh `np-execute` session does not waste tokens re-searching.
+6. **Test & Edge-Case Data Matrix:**
+   - Compact table covering representative inputs/payloads for happy path, empty/boundary values, and contract error envelopes (`400`, `401`, `403`, `404`, `409`).
+7. **Architectural Decisions (Conditional):**
    - Include only when a real design fork exists. Present 2–3 options with pros, cons, reversibility (`High` / `Medium` / `Low`), and a `(Recommended)` choice.
-6. **Revision History:**
+8. **Revision History:**
    - Record each review round (`Rev 1`, `Rev 2`, `Rev 3`) and the exact changes applied from Human feedback.
 
-## 4. Lesson Capture Criteria (`.work/<###-feature>/lessons-pending.md`)
+## 4. Cross-Session Context Contract (`.work/<###-feature>/CONTEXT.md`)
+
+- Upon explicit plan approval (`status: approved`), `np-plan` writes/refreshes `.work/<###-feature>/CONTEXT.md` following `assets/context-template.md`.
+- **Strict Brevity Cap:** Keep `.work/<###-feature>/CONTEXT.md` **<= 60 lines** (overwrite in place; never append endlessly) and strictly zero-secret (never store tokens, passwords, or real connection strings).
+- `np-execute` reads `.work/<###-feature>/CONTEXT.md` at Step 2 startup and refreshes it on any pause, circuit-breaker stop, or Gate 4b/5b completion so subsequent chat sessions resume immediately without re-learning codebase context.
+
+## 5. Lesson Capture Criteria (`.work/<###-feature>/lessons-pending.md`)
 
 - Record a lesson ONLY when the Human states a durable, cross-feature architectural or style rule during review (tag with `confidence: dev_confirmed`).
 - Do NOT record task-specific nits (such as renaming a local variable or splitting one task).

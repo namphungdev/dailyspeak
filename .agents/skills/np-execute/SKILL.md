@@ -39,11 +39,12 @@ Embedded OpenAPI schema `description`, `example`, `x-*` extension fields, and mo
 1. Run `git status --porcelain=v1 -uall --no-renames`.
 2. If any uncommitted or untracked files exist (`preexisting_dirty`), list them explicitly to the Human, recommend committing or stashing unrelated changes first (or ask for explicit confirmation to proceed), and record `preexisting_dirty` plus `baseline_commit` (from plan frontmatter or current `git rev-parse HEAD`) into `.work/<###-feature>/verification-status.json` so Steps 4 and 5 exclude pre-existing files from audit scope.
 
-### Step 2: Scoped Tier 3 Guardrails Load
-Load **only** the stack rules matching `task_type` and lock production write scope strictly to that layer:
+### Step 2: Scoped Tier 3 Guardrails & Session Context Load
+1. If `.work/<###-feature>/CONTEXT.md` exists, read it **first** to restore codebase anchors, adopted/rejected decisions, environment gotchas, and the exact resume point without re-scanning unrelated files.
+2. Load **only** the stack rules matching `task_type` and lock production write scope strictly to that layer:
 - **`task_type: frontend` (`sop_step: step-4`):**
   - Lock production code edits to `apps/web/` (plus checkbox updates in the plan file and `.work/<###-feature>/`).
-  - Read `apps/web/AGENTS.md`, `docs/specs/<###-feature>/spec.md`, `docs/specs/_shared/DESIGN.md`, approved Stitch screens (via Stitch MCP using `stitch_project_id` / `stitch_screen_ids`), `contracts/openapi.yaml`, [FE Execution Rules](references/fe-execution-rules.md), and [FE Mock & State Checklist](references/fe-mock-and-state-checklist.md).
+  - Read `apps/web/AGENTS.md`, `docs/specs/<###-feature>/spec.md`, `docs/specs/_shared/DESIGN.md` (or `docs/specs/_shared/design-tokens.md` fallback), approved Stitch screens (via Stitch MCP using `stitch_project_id` / `stitch_screen_ids`), `contracts/openapi.yaml`, [FE Execution Rules](references/fe-execution-rules.md), and [FE Mock & State Checklist](references/fe-mock-and-state-checklist.md).
 - **`task_type: backend` (`sop_step: step-5`):**
   - Lock production code edits to `services/api/` (plus checkbox updates in the plan file and `.work/<###-feature>/`).
   - Read `services/api/AGENTS.md`, `docs/architecture.md`, `contracts/openapi.yaml`, [BE Execution Rules](references/be-execution-rules.md), and [BE Security & Serialization Checklist](references/be-security-and-serialization.md).
@@ -51,14 +52,15 @@ Load **only** the stack rules matching `task_type` and lock production write sco
 ### Step 3: Sequential Task Loop + Guardrails
 1. Execute each atomic Task ID in exact order (`FE-1..FE-n` or `BE-1..BE-n`) strictly following the approved Unit Contracts and Affected Files in the plan.
 2. After each task succeeds, mark its checkbox `- [x]` in the plan file (do **NOT** alter architectural decisions or rewrite plan scope).
-3. **Contract Gap Trap (MANDATORY HARD PAUSE):** If coding reveals any missing field, wrong type/nullability, enum drift, or undocumented error envelope against `contracts/openapi.yaml`, **STOP immediately**. Never patch around the gap, widen types to `any`, or hand-write duplicate DTOs — instruct the Human to run `np-contract-change`.
-4. **`[BS-3]` 3-Attempt Circuit Breaker:** Allow at most **3 consecutive fix attempts** per failing build/lint/test error, stating a distinct root-cause hypothesis before each attempt. Never weaken tests or add `[BS-1]` inline disables. On attempt 3 failure (`exit != 0`), **HARD STOP**, preserve the working tree intact (never run destructive `git checkout`), write `.work/<###-feature>/debug-failure.md`, and escalate to the Human.
+3. **Contract Gap Trap (MANDATORY HARD PAUSE):** If coding reveals any missing field, wrong type/nullability, enum drift, or undocumented error envelope against `contracts/openapi.yaml`, **STOP immediately**. Never patch around the gap, widen types to `any`, or hand-write duplicate DTOs — refresh `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`) with the exact pause point and gap, and instruct the Human to run `np-contract-change`.
+4. **`[BS-3]` 3-Attempt Circuit Breaker:** Allow at most **3 consecutive fix attempts** per failing build/lint/test error, stating a distinct root-cause hypothesis before each attempt. Never weaken tests or add `[BS-1]` inline disables. On attempt 3 failure (`exit != 0`), **HARD STOP**, preserve the working tree intact (never run destructive `git checkout`), write `.work/<###-feature>/debug-failure.md`, refresh `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`), and escalate to the Human.
+5. **Session Pause Refresh:** If the Human pauses execution mid-plan to continue in a new chat, overwrite `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`) with completed Task IDs, exact next Task ID, and any newly discovered gotchas.
 
 ### Step 4: Independent Verification & Granularity Gate
 Re-run the complete verification suite fresh (never rely on partial earlier task checks):
 1. **Stack Verification Commands (resolved from nested `AGENTS.md`):**
    - `frontend`: run all FE verification commands declared in `apps/web/AGENTS.md` (typecheck, lint, unit/component tests, production build) and confirm `exit 0`.
-   - `backend`: run all BE build and test commands declared in `services/api/AGENTS.md` exclusively against the isolated local SQLite Testing DB (`.env.test`) and confirm `exit 0`.
+   - `backend`: run all BE build and test commands declared in `services/api/AGENTS.md` exclusively against the isolated local MSSQL `Testing` DB (LocalDB / Docker MSSQL `services/api/docker-compose.mssql.yml`) and confirm `exit 0`.
 2. **Deterministic 0-Token Harness Suite:** Run `node harness/checks/run-all.mjs` (or `--phase pre-commit` if full build/test already executed above, ensuring all applicable checks in `harness/checks.tsv` exit `0`).
 3. **Granularity Gate:** Run `git diff --name-only --diff-filter=A <baseline_commit>` (and list untracked new files excluding `preexisting_dirty`) and compare actual newly created files against the plan's `File Budget`. Explicitly flag any overrun in the Gate report.
 
@@ -69,7 +71,7 @@ Re-run the complete verification suite fresh (never rely on partial earlier task
 
 ### Step 6: Machine-Readable State & `[BS-4]` Evidence Report (Gate 4b / Gate 5b)
 1. Write/update `.work/<###-feature>/verification-status.json` recording `step` (`"step-4-fe"` or `"step-5-be"`), `"passes": true` (or `false`), `baseline_commit`, `preexisting_dirty`, executed commands with exit codes, `granularity_check`, `self_audit_findings` counts, and timestamp.
-2. If Step 4 passed 100%, update the plan file's YAML frontmatter `status: approved` -> `status: completed`.
+2. If Step 4 passed 100%, update the plan file's YAML frontmatter `status: approved` -> `status: completed` and refresh `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`) with completed state, verification summary, and next-station bootstrap guidance.
 3. Present the complete `[BS-4]` Evidence Report and **HARD STOP** for Human review and manual commit.
 
 ## Guardrails
@@ -85,7 +87,7 @@ Re-run the complete verification suite fresh (never rely on partial earlier task
 ### Human Gate: Gate 4b (FE Evidence Gate) / Gate 5b (BE Evidence Gate)
 Stop and hand off complete `[BS-4]` evidence for Human verification and manual commit:
 - **Plan File:** `docs/plans/YYYYMMDD-HHMM-<feature>-<fe|be>.md` (`status: completed`, all tasks `[x]`).
-- **Verification Status:** `.work/<###-feature>/verification-status.json` (`passes: true`).
+- **Session Context & Verification Status:** `.work/<###-feature>/CONTEXT.md` (refreshed) and `.work/<###-feature>/verification-status.json` (`passes: true`).
 - **Commands Executed & Exit Codes:** Full stack commands + `harness/checks/run-all.mjs` (`exit 0`) with test pass/fail counts.
 - **Granularity Gate & Self-Audit:** New files created vs. File Budget + count/summary of `Critical`/`High` Self-Audit findings (plus `preexisting_dirty` list if non-empty).
 - **Change Summary:** Output of `git diff --stat` (plus remote DB migration apply command for Human use if `backend`).
