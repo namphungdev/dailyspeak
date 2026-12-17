@@ -27,7 +27,7 @@ namespace DailySpeak.Api.Middlewares
             {
                 _logger.LogWarning(ex, "Domain error occurred");
                 
-                BaseResponse<object> errorResponse = ResponseHelper.Fail<object>(ex.Message, (int)ex.ErrorCode);
+                BaseResponse<object> errorResponse = ResponseHelper.Fail<object>(ex.Message, (int)ex.ErrorCode, ex.Details);
                 context.Response.StatusCode = (int)ex.ErrorCode;
 
                 await context.Response.WriteAsJsonAsync(errorResponse);

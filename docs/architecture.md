@@ -108,7 +108,7 @@ dailyspeak/
 | `DailySpeak.Api` | `Program.cs`, `Controllers`, `Middlewares`, Swagger, `RateLimiter`, `/health` | `Application`, `Infra`, `Domain`, `Shared`, `PersistenceFactory` | Direct `DbContext` queries in controllers |
 | `DailySpeak.Application.Tests` | xUnit + Moq handler unit tests *(only test project currently; Integration/Serialization tests are Planned)* | `Api`, `Application`, `Domain`, `Infra` | Production secrets or remote DBs |
 
-- **Domain Modules / Bounded Contexts:** Currently active: `Identity & Auth` (`AuthController`, `UsersController`, `User` aggregate). Upcoming DailySpeak learning contexts will be added vertically per [docs/PRD.md](PRD.md). Persistence is anchored at `src/DailySpeak.Infra/Data/ApplicationDbContext.cs` with EF Core migrations under `src/DailySpeak.Infra/Migrations/`.
+- **Domain Modules / Bounded Contexts:** Currently active: `Identity & Auth` (`AuthController`, `UsersController`, `User` aggregate). Upcoming DailySpeak learning contexts will be added vertically per [docs/PRD.md](PRD.md). Persistence is anchored at `src/DailySpeak.Infra/Data/ApplicationDbContext.cs` with EF Core migrations under `src/DailySpeak.Infra/Data/Migrations/`.
 - **Golden Reference (`Register` — `POST /api/Auth/register`):**
   - `Api/Controllers/AuthController.cs` (`Register`) -> `Application/Commands/Auth/RegisterCommand.cs` -> `Application/Validators/Auth/RegisterUserValidator.cs` (via `ValidationBehavior`) -> `Application/Handlers/Auth/RegisterHandler.cs` -> `Domain/Services/UserService.cs` -> `Infra/Repositories/UserRepository.cs` (`EntityMappingProfile` + `ApplicationDbContext`) -> `tests/DailySpeak.Application.Tests/Handlers/Auth/`.
 

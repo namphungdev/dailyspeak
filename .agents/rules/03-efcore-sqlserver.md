@@ -8,14 +8,15 @@ description: EF Core DbContext, Entity/AutoMapper conventions, MigrateAsync mand
 
 ## Schema & Mapping (Actual Template Pattern)
 - EF Core persistence entities live in `DailySpeak.Infra/Entities/*Entity.cs` and are registered as `DbSet<T>` in `DailySpeak.Infra/Data/ApplicationDbContext.cs`.
+- `ApplicationDbContext` currently has no `OnModelCreating` override. For new entities, add `IEntityTypeConfiguration<T>` classes in `DailySpeak.Infra/Data/Configurations/` and call `modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);` in `OnModelCreating` to specify explicit max lengths/precisions and avoid unbounded `nvarchar(max)` on SQL Server.
 - Map between `DailySpeak.Domain/Entities/*` and `DailySpeak.Infra/Entities/*Entity` in `DailySpeak.Infra/Mapping/EntityMappingProfile.cs` (AutoMapper `14.0.0`).
-- For SQL Server columns, avoid unbounded `nvarchar(max)` on new entities by specifying explicit max lengths/precisions via Fluent API (`OnModelCreating` or `IEntityTypeConfiguration<T>`).
 - Store timestamps in UTC (`DateTimeOffset` or UTC `DateTime`) and use `.AsNoTracking()` on read-only queries.
 
 ## Database Startup & Isolated Testing Profile
 - `DatabaseFactory.RegisterDatabase` in `DailySpeak.PersistenceFactory` reads `Database:Provider` (`"MSSQL"`, `"PostgreSQL"`, or `"SQLite"`) and `ConnectionStrings:Default`.
 - ALWAYS use `await dbContext.Database.MigrateAsync();` in `Program.cs`. NEVER use `EnsureCreated()` or ignore `CS4014`.
-- Automated Step 5/6 verification uses `ASPNETCORE_ENVIRONMENT=Testing` with isolated SQLite (`.work/test-dailyspeak.db`) or local Docker MSSQL (`docker-compose.mssql.yml`).
+- **Provider Migration Compatibility:** Existing `Data/Migrations/` (including `InitialCreate.cs`) contain SQL Server–specific DDL (`uniqueidentifier`, `nvarchar(max)`), which will fail if executed by `MigrateAsync()` against SQLite. Verify MSSQL migrations using local Docker MSSQL (`services/api/docker-compose.mssql.yml`), or only run SQLite (`.work/test-dailyspeak.db`) with SQLite-compatible migrations / isolated test configuration.
+- **Design-Time EF CLI Env Vars:** Because `appsettings.json` keeps `ConnectionStrings:Default` and `Jwt:AccessKey` empty (`""`) and no `IDesignTimeDbContextFactory` is configured, running `dotnet ef migrations add` without User Secrets requires passing temporary local env vars in the shell session (e.g., `Database__Provider=MSSQL`, a dummy local `ConnectionStrings__Default`, and dummy `Jwt__AccessKey`) — never commit these values to `appsettings*.json`.
 
 ## Remote SQL Server Guardrail
 - **AI Permitted (run from `services/api/`):** `dotnet ef migrations add <MigrationName> --project src/DailySpeak.Infra --startup-project src/DailySpeak.Api --output-dir Data/Migrations` and executing migrations exclusively against the isolated `Testing` DB.

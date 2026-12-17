@@ -22,8 +22,8 @@ description: Cross-platform PWA standards for apps/web (Vite 5 + vite-plugin-pwa
   - Exclude `mockServiceWorker.js` from Workbox precaching (`workbox.globIgnores: ['**/mockServiceWorker.js']`).
   - Gate any local dev PWA testing behind an explicit Zod-validated flag in `apps/web/src/config/env.ts` with `VITE_APP_ENABLE_API_MOCKING=false`.
 - **TypeScript, ESLint & Vitest Compatibility:**
-  - Add `/// <reference types="vite-plugin-pwa/client" />` in `apps/web/src/vite-env.d.ts` (or `"vite-plugin-pwa/client"` in `apps/web/tsconfig.json` `compilerOptions.types`) so `yarn check-types` resolves `virtual:pwa-register/react`.
-  - Add `'^virtual:'` to `settings['import/ignore']` (or `import/no-unresolved` ignore) in `apps/web/.eslintrc.cjs` so `eslint-plugin-import` does not fail on virtual Vite modules.
+  - Add `/// <reference types="vite-plugin-pwa/client" />` in **`apps/web/src/vite-env.d.ts`** (NOT root `apps/web/vite-env.d.ts`, because `tsconfig.json` only includes `"src"`), or add `"vite-plugin-pwa/client"` to `compilerOptions.types` in `apps/web/tsconfig.json`, so `yarn check-types` resolves `virtual:pwa-register/react`.
+  - Add `'import/no-unresolved': ['error', { ignore: ['^virtual:'] }]` to `overrides[0].rules` in `apps/web/.eslintrc.cjs` so `eslint-plugin-import` does not fail on virtual Vite modules (`settings['import/ignore']` alone does not suppress `import/no-unresolved` with `eslint-import-resolver-typescript`).
   - In `apps/web/src/testing/setup-tests.ts`, stub `window.matchMedia` (missing in `jsdom`) and mock `virtual:pwa-register/react` so `yarn test --run` passes deterministically.
 
 ## 2. Web App Manifest (`vite-plugin-pwa`)
@@ -32,7 +32,7 @@ description: Cross-platform PWA standards for apps/web (Vite 5 + vite-plugin-pwa
   - `short_name`: **MUST be `< 12` characters** (e.g., `DailySpeak`) to prevent truncation on iOS/Android home screens.
   - `display`: `"standalone"`; `orientation`: `"portrait"`; `scope`: `"/"`.
   - `start_url`: `"/?source=pwa"` (enables analytics attribution for installed launches).
-  - `background_color` & `theme_color`: match design tokens in `docs/specs/_shared/DESIGN.md` and `apps/web/src/index.css`.
+  - `background_color` & `theme_color`: match design tokens in `docs/specs/_shared/DESIGN.md` (or `docs/specs/_shared/design-tokens.md` fallback) and `apps/web/src/index.css`.
   - Include all 3 manifest icons (`192x192` any, `512x512` any, `512x512` maskable).
 
 ## 3. Static HTML `<head>` (`apps/web/index.html`)
