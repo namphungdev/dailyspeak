@@ -1,0 +1,144 @@
+---
+feature: 001-speaking-hub
+version: "1.0"
+last_updated: "2026-12-18"
+status: active
+---
+
+# Feature Specification: Speaking Hub, Topic Roadmap & Streak (`001-speaking-hub`)
+
+## 1. Overview & Scope
+- **Feature Type:** Full-Stack UI
+- **Objective:** Provide learners with a single unified Speaking Hub (`/speaking`) where they can browse preset CEFR-tagged speaking topics, monitor per-topic completion progress and their daily speaking streak, authenticate seamlessly via an in-page Auth Modal, and follow an independent per-topic vertical lesson roadmap (`Completed`, `Current`, `Locked`) that transitions into `002-lesson-context`.
+- **In Scope:**
+  - Single unified `/speaking` route serving both unauthenticated visitors (public read-only preview) and authenticated learners (full personal progress, unlock states, and Daily Streak), with `/` temporarily redirecting to `/speaking` in MVP.
+  - Default `Lessons` speaking track view on `/speaking`, displaying the CEFR-tagged topic selector strip (auto-selecting the first topic by default) and the selected topic's vertical lesson roadmap.
+  - In-page Auth Popup/Modal triggered directly on `/speaking` when an unauthenticated visitor clicks `Login` in the header/sidebar or clicks any lesson card/CTA (reusing `features/auth/` login and registration form logic); upon successful authentication, the modal closes and `/speaking` refreshes to load personal progress, Daily Streak, and sequential unlock states.
+  - Authenticated Speaking Hub experience displaying user-scoped per-topic completion progress, a `Next Up` quick-continue card, and a Daily Streak indicator with browser-local timezone awareness.
+  - Combined desktop layout (topic selector strip + selected topic banner, side progress/next-up summary, and vertical lesson roadmap on one screen) that collapses into a 2-step drill-down flow on mobile viewports.
+  - Strict sequential lesson unlocking scoped independently per topic (`Completed` and `Current` lessons navigate to `/speaking/topics/:lessonSlug` for `002-lesson-context`; `Locked` lessons block navigation and show an explanatory hint).
+  - Topic completion milestone node at the end of the vertical roadmap.
+  - Minimal Speaking-focused application shell (brand header, `Speaking` navigation, `EN -> VI` language-pair badge, Daily Streak pill for authenticated users, and `Login` button or authenticated user menu).
+- **Out of Scope:**
+  - Dedicated Home / Landing page at `/` (deferred beyond Phase 1; `/` redirects directly to `/speaking` in MVP).
+  - Standalone CMS login page and Admin CMS UI for authoring topics or lessons (deferred to a future phase; seeded curriculum only in MVP).
+  - Non-speaking skill modules (Listening, Reading, Writing).
+  - `Real-World` (interviews/negotiations) and `IELTS` exam tracks (deferred to `C8` / Phase 2).
+  - Vocabulary tab and Memory Vault / Review / Word Garden (deferred to `C6` / Phase 2).
+  - Top-bar `Ctrl+K` Quick Lesson Search (deferred to `C7` / Phase 2).
+  - Subscription paywalls, upgrade CTAs, billing, and "Become a Creator" flows.
+  - Lesson workspace internals (Context, Shadowing, Role-Play, AI Conversation — owned by `002-lesson-context` through `005-ai-conversation`).
+
+## 2. User Flows & Acceptance Criteria
+
+### Flow 1: Guest Public Preview & In-Page Auth Modal
+1. An unauthenticated visitor opens `/` (which redirects to `/speaking`) or navigates directly to `/speaking`.
+2. The system loads the public preset `Lessons`-track topic catalog and automatically selects the first available topic.
+3. The visitor filters topics by CEFR band (`All`, `A1`, `A2`, etc.), switches between topics, and inspects each topic's vertical lesson roadmap in read-only mode (no personal streak or completion progress is shown).
+4. The visitor clicks `Login` in the header/sidebar OR clicks any lesson card/CTA on the roadmap.
+5. The system opens an **Auth Popup/Modal** directly over `/speaking` (reusing `features/auth/` login/register form logic) without navigating away from `/speaking`.
+6. After the visitor completes login or registration inside the modal, the modal closes and `/speaking` automatically refreshes/reloads its learner data to display the user's personal per-topic progress, Daily Streak, and unlocked lesson states.
+
+**Acceptance Criteria:**
+- **AC-1:** Given an unauthenticated visitor navigating to `/`, when the route resolves, then the app redirects directly to `/speaking`.
+- **AC-2:** Given an unauthenticated visitor on `/speaking`, when the page loads, then the preset `Lessons`-track topic list and the first topic's vertical lesson roadmap render in read-only mode, personal streak and completion counters are hidden (with a `Login` CTA visible), and no `401` error toast or page redirect occurs.
+- **AC-3:** Given an unauthenticated visitor on `/speaking`, when the visitor clicks `Login` in the header/sidebar OR clicks any lesson card/action on the roadmap, then the Auth Popup/Modal opens on `/speaking` without changing the browser route or entering `/speaking/topics/:lessonSlug`.
+- **AC-4:** Given a visitor who submits valid credentials inside the Auth Modal, when authentication succeeds, then the modal closes automatically and `/speaking` refreshes to display the authenticated learner's personal progress, Daily Streak, and `Completed` / `Current` / `Locked` lesson states.
+
+### Flow 2: Authenticated Speaking Hub, CEFR Filtering & Topic Switching
+1. An authenticated learner opens `/speaking` (or completes sign-in via the Auth Modal on `/speaking`).
+2. The system fetches the preset `Lessons`-track topic catalog, the learner's per-topic progress summaries, and the learner's Daily Streak summary computed using the browser's IANA timezone, and selects the active topic (defaulting to the first topic when none is specified in the URL query).
+3. The learner sees their Daily Streak pill in the top header (and user footer), the CEFR filter controls, the horizontal topic selector strip showing each topic's CEFR tag and `completed / total` progress bar, and the selected topic's banner, progress card, `Next Up` card, and vertical lesson roadmap.
+4. The learner clicks a CEFR filter pill (e.g., `A1`) to narrow the topic selector list, or selects a different topic card.
+5. The URL query state on `/speaking` updates to reflect the selected topic (so page reloads preserve the active topic), and the vertical lesson roadmap, topic progress card, and `Next Up` card update immediately for the selected topic.
+
+**Acceptance Criteria:**
+- **AC-5:** Given an authenticated learner with existing progress, when `/speaking` loads, then each topic card displays its CEFR tag and accurate `completedCount / totalCount` progress, and the selected topic displays its matching vertical lesson roadmap and `Next Up` card.
+- **AC-6:** Given multiple topics across CEFR bands (`A1`, `A2`), when the learner selects a CEFR filter, then only topics matching that CEFR level remain visible in the topic selector, and if the previously selected topic is filtered out, the first visible topic in the filtered set becomes selected.
+- **AC-7:** Given an authenticated learner who selects Topic 2 on `/speaking` and reloads the browser, when the page finishes loading, then Topic 2 remains selected and displays the same persisted lesson states.
+
+### Flow 3: Sequential Lesson Roadmap & Transition to `002-lesson-context`
+1. On the selected topic's vertical lesson roadmap, lessons appear in ascending sequence order (`Lesson 1` through `Lesson N`) followed by a `Topic Completed` milestone node.
+2. Each lesson is classified into exactly one status:
+   - `Completed`: The learner has completed this lesson. Displays a completed indicator and a `Review` action.
+   - `Current`: The first uncompleted lesson in the topic (Lesson 1 if none are completed). Displays a highlighted active indicator and a primary `Start` (or `Continue`) CTA.
+   - `Locked`: Any lesson ordered after the `Current` lesson in that topic. Displays a lock indicator and disabled navigation.
+3. The authenticated learner clicks `Start` / `Continue` on the `Current` lesson (or on the `Next Up` card), or clicks `Review` on a `Completed` lesson.
+4. The system navigates to `/speaking/topics/:lessonSlug` (entry point for `002-lesson-context`).
+5. If the authenticated learner clicks a `Locked` lesson card, navigation is blocked and a brief inline message or tooltip explains that the preceding lesson must be completed first.
+
+**Acceptance Criteria:**
+- **AC-8:** Given an authenticated learner who has completed Lesson 1 of Topic A and 0 lessons of Topic B, when inspecting both topics on `/speaking`, then Topic A shows Lesson 1 as `Completed`, Lesson 2 as `Current`, and Lesson 3+ as `Locked`, while Topic B independently shows Lesson 1 as `Current` and Lesson 2+ as `Locked`.
+- **AC-9:** Given an authenticated learner viewing a lesson in `Current` or `Completed` status, when the learner clicks its primary action (`Start`, `Continue`, or `Review`), then the app navigates to `/speaking/topics/:lessonSlug`.
+- **AC-10:** Given an authenticated learner viewing a lesson in `Locked` status, when the learner clicks the lesson card or action area, then the app does NOT navigate away and displays a non-blocking hint stating that the previous lesson must be completed to unlock it.
+- **AC-11:** Given a learner who has completed all lessons in a topic, when viewing that topic's roadmap, then every lesson shows `Completed`, the final `Topic Completed` milestone node renders in its achieved state, and the `Next Up` card displays a topic-completed summary instead of a pending lesson CTA.
+
+### Flow 4: Daily Streak Calculation & Display
+1. When an authenticated learner loads `/speaking`, the frontend sends the browser's current IANA timezone identifier (e.g., `Asia/Ho_Chi_Minh`, falling back to `UTC` if unavailable) when requesting the learner's streak summary.
+2. The backend derives the learner's streak from persisted lesson-completion timestamps evaluated against the supplied IANA timezone's calendar days:
+   - **Zero / Reset State (`0 days`):** The learner has never completed a lesson, OR no lesson was completed on either the learner's local `today` or local `yesterday`.
+   - **Active — Pending Today (`N days`, `N >= 1`, `completedToday = false`):** At least one lesson was completed on local `yesterday` (continuing an unbroken chain of `N` consecutive local days), and no lesson has been completed yet on local `today`. The UI shows `N days` with a subtle cue indicating today's practice will extend the streak.
+   - **Active — Completed Today (`N days`, `N >= 1`, `completedToday = true`):** At least one lesson has been completed on local `today`, continuing an unbroken chain of `N` consecutive local days. The UI shows `N days` in a completed/active state.
+
+**Acceptance Criteria:**
+- **AC-12:** Given an authenticated learner with zero completed lessons (or whose last completion was 2 or more local calendar days ago), when `/speaking` loads, then the Daily Streak pill displays `0 days` in the inactive/zero state.
+- **AC-13:** Given an authenticated learner who completed a lesson on local yesterday (for `N` consecutive days) and has not completed one today, when `/speaking` loads, then the Daily Streak pill displays `N days` with the "practice today to keep your streak" status cue.
+- **AC-14:** Given an authenticated learner who completed at least one lesson on local today, when `/speaking` loads, then the Daily Streak pill displays `N days` in the "completed today" state; completing additional lessons on the same local day does not increment `N` more than once for that day.
+- **AC-15:** Given a request with an invalid or missing timezone identifier, when the backend computes the streak, then it safely falls back to `UTC` without failing the request.
+
+## 3. System Impact Map
+*(Conceptual impact only — exact wire schemas belong in `contracts/openapi.yaml` and DDL in `.work/001-speaking-hub/db-design.md` at Step 3.)*
+
+| Layer | Affected Area / Capability | Notes |
+| :--- | :--- | :--- |
+| **Frontend** | Unified Speaking Hub route at `/speaking` (with `/` redirecting to `/speaking` and legacy `/app` route retired), Speaking-focused application shell (`Speaking` nav, `EN -> VI` badge, Daily Streak pill, `Login` CTA / authenticated user menu), in-page Auth Modal reusing `features/auth/` login & registration form logic (mounted at the app shell / route level so `features/speaking-hub/` does not directly import `features/auth/`), `features/speaking-hub/` components (CEFR filter bar, Topic selector strip, Topic banner, Progress & Next-Up cards, Vertical Lesson Roadmap, Mobile 2-step view switcher), and route handoff to `/speaking/topics/:lessonSlug` (`002-lesson-context`). | Reuses `src/lib/auth.tsx`, `src/lib/api-client.ts`, TanStack Query v5, React Hook Form + Zod, and Radix UI Dialog/Popover primitives. Preserves Bulletproof React no-cross-feature-import rule. |
+| **API Capabilities** | 1) List public preset `Lessons`-track topics (optional CEFR filter); 2) Get public topic detail with ordered lesson metadata; 3) Get authenticated learner's Speaking Hub overview (topics with per-topic progress counts and current lesson pointer); 4) Get authenticated learner's topic roadmap (ordered lessons with derived `Completed` / `Current` / `Locked` states); 5) Get authenticated learner's Daily Streak summary (accepting IANA timezone). | Defined formally in `contracts/openapi.yaml` at Step 3. Public catalog endpoints are `[AllowAnonymous]`; learner progress and streak endpoints require `[Authorize]`. |
+| **Persistent Entities** | `Topic` (preset curriculum collection with CEFR level, sort order, track); `Lesson` (ordered unit belonging to a `Topic` with globally unique `lessonSlug`, title, description, category tag, sort order); `UserLessonProgress` (links `User` + `Lesson`, tracks status and UTC completion timestamp); `UserStreak` / completion activity log (derived from or indexed alongside `UserLessonProgress` UTC completion timestamps). | Seeded with `2–3` A1–A2 topics (`5–10` lessons each) per PRD MVP cutline. Formal schema defined in Step 3 `db-design.md`. |
+| **AuthN / AuthZ** | Public read-only access for preset catalog metadata (`Topic`, `Lesson` summaries) on `/speaking`. Authenticated `Learner` role required for all progress, streak, and `/speaking/topics/:lessonSlug` access; backend derives `userId` strictly from the validated JWT `sub` claim (never from client-supplied user IDs) to enforce anti-IDOR isolation. | Inherits `BaseApiController` `[Authorize]` default; only public catalog read endpoints opt into `[AllowAnonymous]`. |
+
+## 4. Required UI States
+- **Populated Data:**
+  - **Desktop (`>= 1024px`):** Single combined screen on `/speaking` showing the Speaking header (`Lessons` track active), CEFR filter pills, horizontal Topic selector strip (with active selection highlight, CEFR badge, and `completed/total` progress bar), and below it a 2-column region: left column with Selected Topic Banner + Vertical Lesson Roadmap timeline (`Completed`, `Current`, `Locked` cards + `Topic Completed` milestone node); right column with Topic Progress card and `Next Up` quick-action card.
+  - **Guest Preview:** Same topic catalog and roadmap structure on `/speaking`, except personal progress bars, `Next Up` card, and Daily Streak pill are omitted or replaced with a clear non-intrusive `Login to Track Progress & Start Speaking` prompt; clicking `Login` or any lesson opens the Auth Modal in place.
+- **Empty State:**
+  - **Filtered Empty State (CEFR filter returns 0 topics):** Displays a concise message ("No topics available for this CEFR level yet") with a one-click `Show All Topics` button that resets the filter to `All`.
+  - **Empty Curriculum / Zero Seeded Topics:** Displays a friendly placeholder explaining that speaking topics are not yet available, with a `Refresh` action.
+  - **New Learner (`0` completed lessons):** Topic progress displays `0 / N`, Lesson 1 is highlighted as `Current`, remaining lessons are `Locked`, and Daily Streak displays `0 days` with an encouraging prompt to complete the first lesson.
+- **Loading State:**
+  - Layout-preserving skeleton placeholders matching the Topic selector cards, Topic banner, side summary cards, and vertical lesson roadmap cards while initial data loads.
+  - Switching topics shows a scoped skeleton only in the roadmap and side summary panel while keeping the Topic selector strip interactive and stable.
+  - Submitting credentials inside the Auth Modal disables form inputs and shows an inline loading spinner on the submit button until authentication resolves.
+- **Error State:**
+  - Network or API failure when loading the topic catalog, selected topic roadmap, or streak displays a recoverable inline error banner (scoped to the failed region where possible) with a clear `Retry` button that refetches via TanStack Query.
+  - Invalid or unknown selected topic query parameter on `/speaking` gracefully falls back to an inline "Topic not found" notice with a button to return to the first available topic.
+  - If the streak endpoint fails independently while topics load, the Speaking Hub remains usable and the streak pill shows a subtle retryable fallback indicator instead of blocking the page.
+  - Failed login/registration inside the Auth Modal displays an inline server error message inside the modal without closing it or losing the user's entered email.
+- **Validation & Modals/Forms:**
+  - **Auth Popup/Modal (`Login` / `Register` tabs or toggle):** Reuses existing `features/auth/` Zod validation rules (valid email format, required password length, required name fields on registration), displays inline field-level errors, traps keyboard focus while open, closes cleanly on `Escape` or backdrop/close-button click (leaving the guest on `/speaking` with zero state corruption), and on success closes and refreshes `/speaking` to hydrate authenticated learner state.
+  - **Query Parameter Validation:** Unrecognized CEFR filter values default safely to `All`; unrecognized topic selection query parameters trigger the recoverable not-found state.
+  - **Locked Lesson Feedback:** Clicking a `Locked` lesson card (when authenticated) triggers an accessible inline status hint or popover/tooltip (no disruptive blocking modal) stating which lesson must be completed first.
+- **Responsive & Hardware Rules:**
+  - **Desktop (`>= 1024px`):** Combined view — persistent left sidebar, horizontal topic selector strip, and 2-column content layout (vertical roadmap + right progress/next-up rail).
+  - **Tablet (`768px–1023px`):** Collapsible navigation drawer; topic selector strip remains visible above stacked summary cards and vertical roadmap.
+  - **Mobile (`< 768px`):** Collapses into a 2-step flow — Step 1 shows the Daily Streak summary (or `Login` prompt for guests), CEFR filter, and vertical stack of Topic cards; tapping a Topic transitions to Step 2 showing a `Back to Topics` header, compact Topic progress bar, `Next Up` banner, and the Vertical Lesson Roadmap. The Auth Modal adapts cleanly as a responsive centered dialog/sheet on mobile viewports.
+  - **Accessibility & Hardware:** No microphone or Web Speech API permissions are requested on `/speaking` (hardware prompts belong in `002-lesson-context` / `003-shadowing-practice`). Full keyboard navigation (`Tab`, `Enter`, `Space`, `Escape` for modal) and visible focus rings on topic cards, CEFR filters, modal controls, and lesson actions; locked lesson hints are announced via `aria-describedby` or live region.
+
+## 5. Business Rules, Edge Cases & ADR Constraints
+- **BR-1 (Independent Per-Topic Sequential Unlocking):** Each topic maintains its own independent sequential unlock track. Within a topic ordered by `sortOrder` (`1..N`), Lesson `1` is always unlocked (`Current` if uncompleted, `Completed` if completed). Lesson `k` (`k > 1`) is unlocked (`Current` or `Completed`) if and only if Lesson `k - 1` is `Completed`. Completing lessons in Topic A never unlocks lessons in Topic B.
+- **BR-2 (Single `Current` Lesson Per Incomplete Topic):** An incomplete topic has at most one `Current` lesson — specifically the lowest-ordered uncompleted lesson. Once all lessons (`1..N`) are `Completed`, the topic has zero `Current` lessons and enters the `Topic Completed` state.
+- **BR-3 (Review Without Regression):** Re-opening a `Completed` lesson transitions to `/speaking/topics/:lessonSlug` (`002-lesson-context`) for review and MUST NOT revert the lesson's `Completed` status or re-lock subsequent lessons.
+- **BR-4 (Daily Streak Calendar-Day Rule):** A streak counts consecutive local calendar days (in the learner's browser IANA timezone, fallback `UTC`) with at least one completed speaking lesson. Multiple lesson completions on the same local calendar day count as a single day toward the streak. Missing an entire local calendar day resets the active streak to `0` on the following local day.
+- **BR-5 (Guest Read-Only Boundary & Unique Lesson Slugs):** Unauthenticated users may view preset topic and lesson metadata on `/speaking` only. No progress records, streak counts, or lesson workspace access are exposed without a valid JWT session. Because lesson routes use `/speaking/topics/:lessonSlug`, every `Lesson` MUST have a globally unique `lessonSlug`.
+- **Edge Case 1 (Midnight & DST Timezone Rollover):** Streak boundaries are evaluated using standard IANA timezone rules (including DST transitions) against stored UTC completion timestamps so a completion at `23:55` local time and another at `00:05` the next local day count as two consecutive days, even if they share the same UTC date.
+- **Edge Case 2 (Travel / Timezone Change):** Because streak is evaluated dynamically from UTC completion timestamps against the client's current IANA timezone, switching timezones recalculates consecutive local days deterministically without corrupting stored completion history.
+- **Edge Case 3 (Direct URL Access to a Locked or Unauthenticated Lesson Route):** Even though `001-speaking-hub` opens the Auth Modal for guests and disables clicks on `Locked` lessons for authenticated users, if someone manually navigates to `/speaking/topics/:lessonSlug` while unauthenticated or while the lesson is locked, `002-lesson-context` (and backend enforcement) will redirect back to `/speaking` (opening Auth Modal if unauthenticated) or block locked access; `001-speaking-hub` remains consistent with server-derived status on every fetch.
+- **Edge Case 4 (Auth Modal Dismiss & Post-Login Refresh):** Dismissing the Auth Modal without signing in keeps the visitor on `/speaking` in guest preview mode with their currently selected topic preserved. Signing in successfully closes the modal and refreshes `/speaking` so personal progress, Daily Streak, and unlock states are fetched cleanly with the new JWT session (and signing out clears personal state and returns `/speaking` to guest preview mode).
+- **Edge Case 5 (Stale Cache After Returning From Lesson Completion):** Returning to `/speaking` from `005-ai-conversation` after completing a lesson must reflect the newly unlocked lesson, updated `completed/total` ratio, and updated Daily Streak (achieved via TanStack Query cache invalidation/refetch on focus or navigation).
+- **ADR Constraints:**
+  - **ADR-0001 (`draft`, `docs/decisions/0001-clean-arch-and-stack.md`):** Respects the 6-layer .NET 10 Clean Architecture backend (`Domain` / `Application` / `Infra` / `Api`), Bulletproof React frontend module boundaries (`features/speaking-hub/` with no cross-feature imports — Auth Modal composition occurs in `app/`), Contract-First OpenAPI workflow, and isolated SQLite/Docker `Testing` DB profile. Zero conflicting accepted ADRs exist in `docs/decisions/INDEX.md`.
+
+## 6. Core Verification Scenarios (Step 6 E2E Targets)
+- **E2E-1 (Authenticated Happy Path + Reload Persistence):** Signed-in learner navigates to `/` (redirected to `/speaking`), views seeded `Lessons`-track topics with CEFR tags and Daily Streak, filters by CEFR, selects a topic, verifies Lesson 1 is `Current` and Lesson 2+ are `Locked`, reloads the page, confirms selected topic and persisted states remain intact, and clicks `Start` on Lesson 1 to navigate to `/speaking/topics/:lessonSlug`.
+- **E2E-2 (Negative / Locked Lesson Guard & Filter Empty State):** Signed-in learner on `/speaking` clicks a `Locked` lesson card on the vertical roadmap; verify navigation is blocked and the sequential-unlock hint is displayed. Trigger a CEFR filter empty state or invalid topic query parameter and verify recoverable empty/not-found UI and reset action work cleanly.
+- **E2E-3 (Guest Preview -> In-Page Auth Modal -> Auto-Refresh & Anti-IDOR):** Unauthenticated visitor opens `/speaking`, browses topics and roadmap in read-only mode without `401` errors, clicks a lesson (or `Login`), verifies the Auth Modal opens on `/speaking` without leaving the route, submits valid credentials, verifies the modal closes and `/speaking` refreshes to show personal progress, Daily Streak, and unlocked lesson states. Additionally, verify direct unauthenticated HTTP calls to learner progress and streak endpoints return `401 Unauthorized`, and authenticated calls return only the caller's own progress/streak data.
+- **E2E-4 (Daily Streak States & Timezone Boundary):** Using seeded completion timestamps for a test user on `/speaking`, verify `0 days` (no completions / expired streak), `N days` pending today (completed yesterday only), and `N days` completed today across a non-UTC IANA timezone (e.g., `Asia/Ho_Chi_Minh`) crossing a UTC midnight boundary.
