@@ -43,7 +43,7 @@ Follow the `Draft -> Review -> Feedback -> Lock` loop (no implementation task pl
 1. Determine whether this request is:
    - **New Feature Mode:** Assign the next sequential 3-digit folder number under `docs/specs/###-<feature-slug>/` (for example, `001-auth/`, `002-flashcards/`).
    - **Delta Mode (Post-Deploy Update):** Locate the **existing fixed folder** `docs/specs/###-<feature-slug>/spec.md`. Follow [Delta Mode Rules](references/delta-mode-rules.md) to update the file **in place** and increment its YAML frontmatter `version` (never create `spec-v2.md` or duplicate feature numbers).
-2. Inspect existing repository routes, UI modules, backend services, and prior specs to avoid duplicating existing capabilities, components, or entities.
+2. Inspect existing repository routes, UI modules, backend services, prior specs, and any pre-designed Stitch screens (`list_screens` / `get_screen` read-only) to avoid duplicating existing capabilities, components, or entities.
 3. Flag any potential conflict with accepted ADRs listed in `docs/decisions/INDEX.md` immediately.
 
 ### Step 3: Clarify Ambiguities Before Drafting
@@ -56,7 +56,7 @@ Follow the `Draft -> Review -> Feedback -> Lock` loop (no implementation task pl
    - `version`: `"1.0"` (or bumped semantic version in Delta Mode)
    - `last_updated`: `"YYYY-MM-DD"`
    - `status`: `active`
-   - Optional (populated at Step 2 for UI features): `stitch_project_id`, `stitch_screen_ids`
+   - Optional (populated at Step 2 for UI features, or directly here when referencing an already-approved Stitch deck): `stitch_project_id`, `stitch_screen_ids`
 2. Complete every required section from [Spec Template](assets/spec-template.md):
    - **Scope & Feature Type:** Full-Stack UI vs. Backend-Only, out-of-scope exclusions, and Delta summary (if updating).
    - **User Flows & Testable Acceptance Criteria:** Explicit `Given / When / Then` scenarios covering happy paths, boundary conditions, and failure paths.
@@ -93,6 +93,6 @@ Stop and ask the Human to review and lock:
 
 ### Required `[BS-4]` Handoff Summary
 - **Spec Path & Version:** `docs/specs/###-feature/spec.md` (mode: `New` or `Delta vX.Y`).
-- **Feature Track Routing:** Confirm next station — `np-ui-design` (Step 2) for UI features, or `np-contract-freeze` (Step 3) directly for Backend-Only features.
+- **Feature Track Routing:** Confirm next station — `np-ui-design` (Step 2) for UI features, or `np-contract-freeze` (Step 3) directly for Backend-Only features and features whose `stitch_project_id` / `stitch_screen_ids` are already approved.
 - **Verification Commands & Exit Codes:** Exact `harness/checks.tsv` commands executed (`exit 0`).
 - **Change Summary:** Output of `git diff --stat`.

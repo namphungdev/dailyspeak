@@ -1,6 +1,6 @@
 ---
 name: np-contract-freeze
-description: Authors and freezes Track B Step 3 consumer-first API contracts in contracts/openapi.yaml and DB designs in .work/<###-feature>/db-design.md, runs schema linting, $ref allowlist, and pinned type/mock codegen, and removes duplicate hand-written DTOs until Gate 3 Freeze. Do NOT use for mid-Step 4/5 contract gaps (use np-contract-change).
+description: Authors and freezes Track B Step 3 consumer-first API contracts in contracts/openapi.yaml and DB designs in docs/specs/_shared/db-design.md (Phase Freeze) or .work/<###-feature>/db-design.md (Single-Feature), runs schema linting, $ref allowlist, and pinned type/mock codegen, and removes duplicate hand-written DTOs until Gate 3 Freeze. Do NOT use for mid-Step 4/5 contract gaps (use np-contract-change).
 compatibility: Requires Git, root/nested AGENTS.md, contracts/openapi.yaml, harness/policy.yaml, and harness/checks.tsv.
 metadata:
   version: "1.0.0"
@@ -16,7 +16,7 @@ Embedded OpenAPI schema `description`, `example`, `x-*` extension fields, and ex
 ## Activation & Pre-Conditions
 
 ### When to Activate
-- Starting **Track B — Step 3: API Contract & Database Schema Freeze** (`docs/sop.md` §4) after Track A has locked `docs/specs/###-feature/spec.md` and approved Stitch screens (`stitch_project_id` / `stitch_screen_ids`) plus `docs/specs/_shared/DESIGN.md`.
+- Starting **Track B — Step 3: API Contract & Database Schema Freeze** (`docs/sop.md` §4) in **Single-Feature Mode** (one locked `docs/specs/###-feature/spec.md` -> `.work/<###-feature>/db-design.md`) or **Multi-Spec / Phase Freeze Mode** (a cohesive group of locked `spec.md` files + approved Stitch deck -> `docs/specs/_shared/db-design.md`).
 - Starting Step 3 directly after `spec.md` lock for a **Backend-Only / Non-UI** feature.
 - Executing planned Step 3 contract and schema updates during Post-Deploy **Delta Mode** (Case 2 or Case 3).
 
@@ -27,27 +27,31 @@ Embedded OpenAPI schema `description`, `example`, `x-*` extension fields, and ex
 
 ### Mandatory Pre-Conditions
 1. **Feature Branch Check:** Confirm the active Git branch is a dedicated feature branch and **NOT** a protected trunk branch declared in `harness/policy.yaml` before modifying `contracts/openapi.yaml` or generating code.
-2. **Authoritative Context Load:** Read root `AGENTS.md`, nested FE/BE `AGENTS.md` (to discover exact schema linter and codegen commands), `docs/architecture.md`, `docs/decisions/INDEX.md`, `contracts/openapi.yaml`, `docs/specs/###-feature/spec.md`, `docs/specs/_shared/DESIGN.md`, and the approved Stitch screens via Stitch MCP (`get_screen` using `stitch_project_id` / `stitch_screen_ids` if UI feature).
+2. **Authoritative Context Load:** Read root `AGENTS.md`, nested FE/BE `AGENTS.md` (to discover exact schema linter and codegen commands), `docs/architecture.md`, `docs/decisions/INDEX.md`, `contracts/openapi.yaml`, all in-scope `docs/specs/###-feature/spec.md` files, `docs/specs/_shared/DESIGN.md`, and all related approved Stitch screens via Stitch MCP (`list_screens` / `get_screen` using `stitch_project_id` / `stitch_screen_ids` if UI feature).
 3. **Tier 3 Resources (Load On Demand):** Read [DB Design Template](assets/db-design-template.md) and [OpenAPI Security & Codegen Guide](references/openapi-security-and-codegen.md).
 
 ## Workflow Steps
 
 Follow the `Draft -> Review -> Feedback -> Freeze` loop (no implementation task plan required):
 
-### Step 1: Consumer-First API Contract Authoring (`contracts/openapi.yaml`)
-1. Derive endpoints, request/response shapes, and status codes strictly from consumer needs locked in approved Stitch screens (read via Stitch MCP) and `docs/specs/###-feature/spec.md` — never passively expose internal database tables.
-2. Define explicitly for every operation:
+### Step 1: Cross-Screen Consolidation & Consumer-First API Contract (`contracts/openapi.yaml`)
+1. In **Phase Freeze Mode** (or when multiple related Stitch screens exist), inspect all in-scope `spec.md` files and Stitch screens (`list_screens` / `get_screen`) to consolidate shared read endpoints and domain payloads rather than creating redundant per-tab or per-screen APIs.
+2. Derive endpoints, request/response shapes, and status codes strictly from consumer needs locked in approved Stitch screens and `spec.md` — never passively expose internal database tables.
+3. Define explicitly for every operation:
    - Required vs. optional fields, nullability, string/numeric formats, enums, and pagination envelopes.
    - Standard error response schemas matching the repository's API envelope conventions declared in nested `AGENTS.md`.
    - `security` requirements (AuthN/AuthZ scopes, public vs. authenticated endpoints).
-3. Follow the `$ref` allowlist strictly (internal `#/components/...` or local relative files inside `contracts/` only; zero remote URLs, absolute paths, or `..` traversal).
+4. Follow the `$ref` allowlist strictly (internal `#/components/...` or local relative files inside `contracts/` only; zero remote URLs, absolute paths, or `..` traversal).
 
-### Step 2: Database Schema Design (`.work/<###-feature>/db-design.md`)
-1. Derive the standardized ephemeral workspace folder name `<###-feature>` directly from `docs/specs/###-feature/` so Step 5 (`np-plan` / `np-execute` with `task_type: backend`) can locate it deterministically.
-2. Author `.work/<###-feature>/db-design.md` using [DB Design Template](assets/db-design-template.md), detailing:
-   - New or modified tables, columns, exact types/lengths/precisions, primary/foreign keys, unique constraints, and query indexes.
+### Step 2: Database Schema Design & 3-Way Traceability Matrix
+1. Choose the canonical DB design output path:
+   - **Multi-Spec / Phase Freeze Mode:** Write `docs/specs/_shared/db-design.md` (Living Phase DB Schema in Git).
+   - **Single-Feature / Delta Mode:** Write `.work/<###-feature>/db-design.md` derived from `docs/specs/###-feature/`.
+2. Author the DB design using [DB Design Template](assets/db-design-template.md), detailing:
+   - Consolidated tables (merging shared entities across screens, e.g., shared dialogue turns or roles), columns, exact types/lengths/precisions, `Owner Feature / Migration Wave`, primary/foreign keys, unique constraints, and query indexes.
    - Backfill and default value rules for existing production rows (additive changes).
    - **Two-Step Migration Strategy** for any destructive column/table removal (`Wave 1`: alter column nullable and remove BE validation for safe rollback; `Wave 2`: separate post-soak PR to drop).
+   - **Mandatory 3-Way Traceability Matrix (`Screen / Spec AC -> API Endpoint & Field -> DB Table.Column`)** proving every UI/spec data need is backed by an API field and DB column without redundant tables.
 
 ### Step 3: `[BS-2]` Compatibility & ADR Gate Check
 1. Evaluate whether any contract or schema change is **Breaking** (removing endpoints, renaming fields, adding `required: true` request fields, changing field types) or conflicts with an accepted ADR in `docs/decisions/INDEX.md`.
@@ -60,7 +64,7 @@ Follow the `Draft -> Review -> Feedback -> Freeze` loop (no implementation task 
 4. Run `no-inline-disables`, `secrets-and-paths`, and `context-budget` checks from `harness/checks.tsv` (verify `exit 0`).
 
 ### Step 5: Iterate Until Gate 3 Freeze
-1. Present `[BS-4]` evidence alongside the contract diff and `.work/<###-feature>/db-design.md`.
+1. Present `[BS-4]` evidence alongside the contract diff, the DB design (`docs/specs/_shared/db-design.md` or `.work/<###-feature>/db-design.md`), and the **3-Way Traceability Matrix**.
 2. Iterate on Human feedback until the Human explicitly grants **Gate 3 (Contract & DB Freeze)**.
 
 ## Guardrails
@@ -75,13 +79,14 @@ Follow the `Draft -> Review -> Feedback -> Freeze` loop (no implementation task 
 ## Human Gate & Handoff Output
 
 ### Human Gate 3: Contract & DB Freeze
-Stop and request explicit Human approval to mark `contracts/openapi.yaml` and `.work/<###-feature>/db-design.md` as **FROZEN**:
+Stop and request explicit Human approval to mark `contracts/openapi.yaml` and the DB design (`docs/specs/_shared/db-design.md` or `.work/<###-feature>/db-design.md`) as **FROZEN**:
 1. Endpoint shapes, nullability, error schemas, and AuthN/AuthZ definitions match approved Stitch screens (or `spec.md` for BE-only).
-2. Database schema, indexes, backfill defaults, and Two-Step Migration safety (if destructive) are approved.
+2. Database schema, indexes, backfill defaults, Two-Step Migration safety (if destructive), and 3-Way Traceability Matrix (`Screen/AC -> API -> DB`) are approved.
 3. Compatibility classification (`Non-breaking` vs. `Breaking` + approved ADR) is confirmed.
 
 ### Required `[BS-4]` Handoff Summary
-- **Canonical Artifacts:** `contracts/openapi.yaml`, `.work/<###-feature>/db-design.md`, and list of regenerated type/mock paths.
+- **Canonical Artifacts:** `contracts/openapi.yaml`, `docs/specs/_shared/db-design.md` (Phase Freeze) or `.work/<###-feature>/db-design.md` (Single-Feature), and list of regenerated type/mock paths.
+- **3-Way Traceability Matrix:** Summary confirmation that all in-scope screens/ACs map cleanly to API fields and DB columns.
 - **Zero Duplicate DTO Proof:** Confirmation of deleted/absent hand-written API DTOs.
 - **Verification Commands & Exit Codes:** Schema linter, `openapi-ref-allowlist`, and codegen commands (`exit 0`).
 - **Change Summary:** Output of `git diff --stat`.
