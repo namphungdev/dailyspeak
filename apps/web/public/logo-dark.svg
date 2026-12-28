@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" fill="none">
+  <defs>
+    <linearGradient id="bk-hd-bg" x1="15%" y1="85%" x2="85%" y2="15%">
+      <stop offset="0%" stop-color="#064E3B"/>
+      <stop offset="50%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="bk-hd-s" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A7F3D0"/>
+      <stop offset="55%" stop-color="#D1FAE5"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(8, 8) scale(0.2) translate(-96, -96)">
+    <rect x="96" y="96" width="320" height="320" rx="88" fill="url(#bk-hd-bg)"/>
+    <path d="M148 178H190C234 178 260 208 260 256C260 304 234 334 190 334H148V178Z" stroke="#FFFFFF" stroke-width="34" stroke-linejoin="round"/>
+    <path d="M358 198C348 182 328 176 308 180C286 184 274 200 276 218C279 238 304 246 326 254C352 263 368 278 366 304C363 328 340 340 312 338C290 336 274 326 266 312" stroke="url(#bk-hd-s)" stroke-width="34" stroke-linecap="round" stroke-opacity="0.94"/>
+  </g>
+  <text x="88" y="51" font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif" font-size="33" font-weight="800" letter-spacing="-0.8">
+    <tspan fill="#FFFFFF">Daily</tspan><tspan fill="#34D399" dx="7">Speak</tspan>
+  </text>
+</svg>

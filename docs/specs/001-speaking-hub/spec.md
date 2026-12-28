@@ -1,8 +1,12 @@
 ---
 feature: 001-speaking-hub
 version: "1.0"
-last_updated: "2026-12-18"
+last_updated: "2026-12-27"
 status: active
+stitch_project_id: "projects/8363484811479868116"
+stitch_screen_ids:
+  - "node_8559872453195631133" # "Luyện nói — DailySpeak" (Speaking Hub)
+  - "node_13842531399325448236" # "Đăng nhập — DailySpeak" (Auth Shell / AuthModal card)
 ---
 
 # Feature Specification: Speaking Hub, Topic Roadmap & Streak (`001-speaking-hub`)

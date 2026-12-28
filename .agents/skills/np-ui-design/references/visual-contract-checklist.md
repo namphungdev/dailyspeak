@@ -20,3 +20,9 @@ Verify every item below before presenting Stitch screens at Gate 2:
 - Every displayed attribute, status enum, date/number format, pagination indicator, and form input is visibly clear so Step 3 (`np-contract-freeze`) can derive exact OpenAPI schemas without guesswork.
 - Role-restricted buttons or sections clearly align with AuthN/AuthZ rules in `spec.md`.
 - `stitch_project_id` and `stitch_screen_ids` are recorded in `docs/specs/###-feature/spec.md` frontmatter, and any new tokens/components are synced to `docs/specs/_shared/DESIGN.md`.
+
+## 5. Prompt Contract, MVP Scope & Stitch-to-Git Parity
+- Every Stitch MCP generation/edit call passed `designSystem`, `deviceType`, `modelId`, and a Human-previewed 4-part prompt (Design System tokens, holistic numbered layout bands, concrete domain copy, explicit `DO NOT INCLUDE` bans; isolated deltas for `edit_screens`).
+- Lesson step numbering, modal vs. page patterns (e.g., `AuthModal` vs. standalone `AuthShell`), and semantic color boundaries (`Completed` green vs. `Active` teal vs. `Recording` red) match `docs/PRD.md` and `docs/specs/###-feature/spec.md`.
+- Out-of-scope or Phase 2 elements visible in Stitch specimens (e.g., `Upgrade`, `Ctrl+K` search, deferred tracks) are explicitly banned from Step 3/4 scope.
+- Canonical `docs/specs/_shared/DESIGN.md` is the sole Design System source in Git (no root `./DESIGN.md` duplicate) and matches Stitch `list_design_systems` `theme.designMd`.
