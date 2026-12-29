@@ -3,7 +3,7 @@ product: "DailySpeak"
 version: "1.0"
 phase: "Phase 1 (MVP)"
 status: locked # draft | locked
-last_updated: "2026-12-18"
+last_updated: "2026-12-28"
 owner: "Product Owner (Human)"
 ---
 
@@ -97,6 +97,6 @@ owner: "Product Owner (Human)"
 ## 8. Open Decisions (Resolve P0 Items Before Lock)
 - [x] `[P0]` **MVP Seeded Curriculum Volume:** Resolved — seed `2–3` A1–A2 everyday topics with `5–10` complete lessons each for Phase 1.
 - [x] `[P0]` **Lesson Unlocking Rule:** Resolved — `Locked` lessons require strict sequential completion within each topic (each topic maintains its own independent sequential unlock track).
-- [ ] `[P1]` **LLM Provider & Usage Quota:** Deferred from `[P0]` — select the MVP LLM provider (e.g., Gemini, OpenAI, or Anthropic) and define per-user daily conversation/turn limits during Step 1 (`005-ai-conversation`).
-- [ ] `[P1]` **AI Tutor Persona & Branding:** Confirm DailySpeak's own AI tutor name (replacing reference names `Luka` / `Lumi`) before Step 2 UI Design.
-- [ ] `[P1]` **Theme Polarity Default:** Confirm whether the new Step 2 visual theme defaults to Light mode only or includes a Dark/Light toggle in Phase 1.
+- [x] `[P1]` **LLM Provider & Usage Quota:** Resolved — use Google Gemini API (`gemini-2.5-flash`) behind a `DailySpeak.Infra` port/adapter (with a deterministic `Testing` stub); MVP limits are `50` learner turns/user/day and max `10` learner turns/session.
+- [x] `[P1]` **AI Tutor Persona & Branding:** Resolved — AI tutor name locked as **Luka** across `002-lesson-context` through `005-ai-conversation`.
+- [x] `[P1]` **Theme Polarity Default:** Resolved — **Light mode only** in Phase 1 (locked in `docs/specs/_shared/DESIGN.md`).

@@ -1,12 +1,13 @@
 ---
 feature: 001-speaking-hub
 version: "1.0"
-last_updated: "2026-12-27"
+last_updated: "2026-12-29"
 status: active
 stitch_project_id: "projects/8363484811479868116"
 stitch_screen_ids:
   - "node_8559872453195631133" # "Luyện nói — DailySpeak" (Speaking Hub)
-  - "node_13842531399325448236" # "Đăng nhập — DailySpeak" (Auth Shell / AuthModal card)
+  - "node_13842531399325448236" # "Đăng nhập — DailySpeak" (In-Page Login Modal)
+  - "node_1877210245208210542" # "Đăng ký — DailySpeak" (In-Page Register Modal)
 ---
 
 # Feature Specification: Speaking Hub, Topic Roadmap & Streak (`001-speaking-hub`)
@@ -22,7 +23,7 @@ stitch_screen_ids:
   - Combined desktop layout (topic selector strip + selected topic banner, side progress/next-up summary, and vertical lesson roadmap on one screen) that collapses into a 2-step drill-down flow on mobile viewports.
   - Strict sequential lesson unlocking scoped independently per topic (`Completed` and `Current` lessons navigate to `/speaking/topics/:lessonSlug` for `002-lesson-context`; `Locked` lessons block navigation and show an explanatory hint).
   - Topic completion milestone node at the end of the vertical roadmap.
-  - Minimal Speaking-focused application shell (brand header, `Speaking` navigation, `EN -> VI` language-pair badge, Daily Streak pill for authenticated users, and `Login` button or authenticated user menu).
+  - Minimal Speaking-focused application shell (brand header, `Speaking` navigation, `EN -> VI` language-pair badge, Daily Streak pill for authenticated users, and `Login` button or authenticated user menu). Non-MVP showcase navigation items visible in the Stitch designs (`Listening`, `Reading`, `Writing`, `Memory Vault` / `Review` / `Word Garden`, `Profile`, `Creator Community`, `Upgrade` / `Premium`, top-bar `Search`, `Real-World`, `IELTS`, `B1`–`C2` cards, `Google` OAuth button, and `Forgot Password?`) are retained visually in a **non-interactive / disabled** state for visual fidelity in the MVP demo without active routing or click handlers.
 - **Out of Scope:**
   - Dedicated Home / Landing page at `/` (deferred beyond Phase 1; `/` redirects directly to `/speaking` in MVP).
   - Standalone CMS login page and Admin CMS UI for authoring topics or lessons (deferred to a future phase; seeded curriculum only in MVP).
@@ -98,7 +99,7 @@ stitch_screen_ids:
 | **Frontend** | Unified Speaking Hub route at `/speaking` (with `/` redirecting to `/speaking` and legacy `/app` route retired), Speaking-focused application shell (`Speaking` nav, `EN -> VI` badge, Daily Streak pill, `Login` CTA / authenticated user menu), in-page Auth Modal reusing `features/auth/` login & registration form logic (mounted at the app shell / route level so `features/speaking-hub/` does not directly import `features/auth/`), `features/speaking-hub/` components (CEFR filter bar, Topic selector strip, Topic banner, Progress & Next-Up cards, Vertical Lesson Roadmap, Mobile 2-step view switcher), and route handoff to `/speaking/topics/:lessonSlug` (`002-lesson-context`). | Reuses `src/lib/auth.tsx`, `src/lib/api-client.ts`, TanStack Query v5, React Hook Form + Zod, and Radix UI Dialog/Popover primitives. Preserves Bulletproof React no-cross-feature-import rule. |
 | **API Capabilities** | 1) List public preset `Lessons`-track topics (optional CEFR filter); 2) Get public topic detail with ordered lesson metadata; 3) Get authenticated learner's Speaking Hub overview (topics with per-topic progress counts and current lesson pointer); 4) Get authenticated learner's topic roadmap (ordered lessons with derived `Completed` / `Current` / `Locked` states); 5) Get authenticated learner's Daily Streak summary (accepting IANA timezone). | Defined formally in `contracts/openapi.yaml` at Step 3. Public catalog endpoints are `[AllowAnonymous]`; learner progress and streak endpoints require `[Authorize]`. |
 | **Persistent Entities** | `Topic` (preset curriculum collection with CEFR level, sort order, track); `Lesson` (ordered unit belonging to a `Topic` with globally unique `lessonSlug`, title, description, category tag, sort order); `UserLessonProgress` (links `User` + `Lesson`, tracks status and UTC completion timestamp); `UserStreak` / completion activity log (derived from or indexed alongside `UserLessonProgress` UTC completion timestamps). | Seeded with `2–3` A1–A2 topics (`5–10` lessons each) per PRD MVP cutline. Formal schema defined in Step 3 `db-design.md`. |
-| **AuthN / AuthZ** | Public read-only access for preset catalog metadata (`Topic`, `Lesson` summaries) on `/speaking`. Authenticated `Learner` role required for all progress, streak, and `/speaking/topics/:lessonSlug` access; backend derives `userId` strictly from the validated JWT `sub` claim (never from client-supplied user IDs) to enforce anti-IDOR isolation. | Inherits `BaseApiController` `[Authorize]` default; only public catalog read endpoints opt into `[AllowAnonymous]`. |
+| **AuthN / AuthZ** | Public read-only access for preset catalog metadata (`Topic`, `Lesson` summaries) on `/speaking`. Authenticated `USER` / `ADMIN` JWT role required for all progress, streak, and `/speaking/topics/:lessonSlug` access; backend derives `userId` strictly from the validated JWT `sub` claim (never from client-supplied user IDs) to enforce anti-IDOR isolation. | Inherits `BaseApiController` `[Authorize]` default; only public catalog read endpoints opt into `[AllowAnonymous]`. |
 
 ## 4. Required UI States
 - **Populated Data:**
@@ -118,9 +119,9 @@ stitch_screen_ids:
   - If the streak endpoint fails independently while topics load, the Speaking Hub remains usable and the streak pill shows a subtle retryable fallback indicator instead of blocking the page.
   - Failed login/registration inside the Auth Modal displays an inline server error message inside the modal without closing it or losing the user's entered email.
 - **Validation & Modals/Forms:**
-  - **Auth Popup/Modal (`Login` / `Register` tabs or toggle):** Reuses existing `features/auth/` Zod validation rules (valid email format, required password length, required name fields on registration), displays inline field-level errors, traps keyboard focus while open, closes cleanly on `Escape` or backdrop/close-button click (leaving the guest on `/speaking` with zero state corruption), and on success closes and refreshes `/speaking` to hydrate authenticated learner state.
+  - **Auth Popup/Modal (`Login` / `Register` views):** Reuses existing `features/auth/` Zod validation rules (`Email` format; `Password` minimum `8` characters and matching `Confirm Password` on registration — no `FirstName`/`LastName` inputs required in MVP; `DisplayName` and avatar initials derive from the email local part by default while keeping nullable `DisplayName` and `AvatarUrl` columns ready in DB for future Google OAuth). Displays inline field-level errors, traps keyboard focus while open, closes cleanly on `Escape` or backdrop/close-button click (leaving the guest on `/speaking` with zero state corruption), and on success closes and refreshes `/speaking` to hydrate authenticated learner state.
   - **Query Parameter Validation:** Unrecognized CEFR filter values default safely to `All`; unrecognized topic selection query parameters trigger the recoverable not-found state.
-  - **Locked Lesson Feedback:** Clicking a `Locked` lesson card (when authenticated) triggers an accessible inline status hint or popover/tooltip (no disruptive blocking modal) stating which lesson must be completed first.
+  - **Locked Lesson Feedback:** `Locked` lesson cards retain the Stitch CTA label `Chuyển đến bài này ->` (`Jump to this lesson ->`). In MVP Phase 1, clicking a `Locked` lesson card or CTA (when authenticated) blocks navigation and triggers an accessible inline status hint or popover/tooltip (no disruptive blocking modal or unlock-token popup yet) stating which lesson must be completed first.
 - **Responsive & Hardware Rules:**
   - **Desktop (`>= 1024px`):** Combined view — persistent left sidebar, horizontal topic selector strip, and 2-column content layout (vertical roadmap + right progress/next-up rail).
   - **Tablet (`768px–1023px`):** Collapsible navigation drawer; topic selector strip remains visible above stacked summary cards and vertical roadmap.
