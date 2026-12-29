@@ -9,6 +9,7 @@ module.exports = {
     'node_modules/*',
     'public/mockServiceWorker.js',
     'generators/*',
+    'src/types/openapi.generated.ts',
   ],
   extends: ['eslint:recommended'],
   plugins: ['check-file'],
