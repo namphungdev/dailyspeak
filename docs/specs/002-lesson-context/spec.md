@@ -1,6 +1,6 @@
 ---
 feature: 002-lesson-context
-version: "1.0"
+version: "1.1"
 last_updated: "2026-12-29"
 status: active
 stitch_project_id: "projects/8363484811479868116"
@@ -12,7 +12,7 @@ stitch_screen_ids:
 
 ## 1. Overview & Scope
 - **Feature Type:** Full-Stack UI
-- **Objective:** Provide authenticated learners with the shared 4-step Lesson Workspace shell (`/speaking/topics/:lessonSlug`) and its opening `01 Context` (`01 Bối cảnh`) tab where they inspect the lesson scenario, select their speaking role (persisted across tabs and page reloads), review communicative goals, listen to bilingual (`EN -> VI`) key sentence patterns via browser TTS, and transition into `02 Shadowing` (`003-shadowing-practice`) or jump directly to `04 AI Conversation` (`005-ai-conversation`) with AI tutor **Luka**.
+- **Objective:** Provide authenticated learners with the shared 4-step Lesson Workspace shell (`/speaking/topics/:lessonSlug`) and its opening `01 Context` (`01 Bối cảnh`) tab where they inspect the lesson scenario, select their speaking role (persisted across tabs and page reloads), review communicative goals, listen to bilingual (`Target -> Native`, `en -> vi` in Phase 1) key sentence patterns via browser TTS using the lesson's `speechLocale`, and transition into `02 Shadowing` (`003-shadowing-practice`) or jump directly to `04 AI Conversation` (`005-ai-conversation`) with AI tutor **Luka**. Static UI labels remain in Frontend i18n (Vietnamese per Stitch in Phase 1).
 - **In Scope:**
   - Shared Lesson Workspace shell at `/speaking/topics/:lessonSlug` rendered **inside the Persistent App Shell** (keeping the left sidebar and top header bar visible per updated Stitch design), featuring a contextual header (back button to `/speaking`, lesson title) and a 4-step tab bar (`01 Context`, `02 Shadowing`, `03 Role-Play`, `04 Conversation`) with free navigation across all 4 tabs for any unlocked lesson (`Current` or `Completed`).
   - Access guard enforcing authentication and per-topic sequential unlock rules (`001-speaking-hub` `BR-1`): unauthenticated visitors or learners attempting to open a `Locked` lesson are blocked from entering the workspace and redirected back to `/speaking` with an informative notice (or in-page Auth Modal for guests).
@@ -61,7 +61,7 @@ stitch_screen_ids:
 4. Clicking the same button while speaking stops playback; clicking Pattern 2 while Pattern 1 is playing cancels Pattern 1 immediately and starts speaking Pattern 2.
 
 **Acceptance Criteria:**
-- **AC-8:** Given a browser supporting Web Speech API `SpeechSynthesis`, when the learner clicks the speaker button on a key pattern, then the English phrase is spoken via `SpeechSynthesis` (`en-US` voice fallback) and the button displays an active playing state until speech finishes or is stopped.
+- **AC-8:** Given a browser supporting Web Speech API `SpeechSynthesis`, when the learner clicks the speaker button on a key pattern, then `phraseTarget` is spoken via `SpeechSynthesis` using the lesson's `speechLocale` (`en-US` in Phase 1) and the button displays an active playing state until speech finishes or is stopped.
 - **AC-9:** Given Pattern 1 is currently playing audio, when the learner clicks Pattern 2's speaker button, then Pattern 1 playback is cancelled immediately and Pattern 2 begins playing without overlapping audio.
 - **AC-10:** Given a browser where `SpeechSynthesis` is unavailable, when `01 Context` loads, then the page remains fully usable, speaker buttons are disabled with an accessible tooltip/notice indicating browser audio playback is unsupported, and no unhandled exception is thrown.
 
@@ -81,8 +81,8 @@ stitch_screen_ids:
 | Layer | Affected Area / Capability | Notes |
 | :--- | :--- | :--- |
 | **Frontend** | Shared Lesson Workspace route & shell at `/speaking/topics/:lessonSlug` (`apps/web/src/app/routes/`), `features/lesson-context/` components (Workspace header & 4-tab bar, Scenario Context card, 2-card Role Selector, Goals list, Key Patterns list with TTS button, Bottom action bar), and shared browser TTS hook (`apps/web/src/hooks/use-speech-synthesis.ts`). | Strictly obeys Bulletproof React unidirectional flow (`shared -> features -> app`); hardware/Web Speech API hook MUST live in `apps/web/src/hooks/`, never inside `features/lesson-context/api/`. |
-| **API Capabilities** | 1) Get unlocked lesson context detail by `lessonSlug` (scenario metadata, counts, 2 roles, ordered goals, ordered key EN/VI patterns, learner's current `selectedRoleId` and lesson status); 2) Update authenticated learner's `selectedRoleId` for a lesson. | Defined formally in `contracts/openapi.yaml` during Phase Freeze (Step 3). Returns `401` if unauthenticated, `403` if lesson is `Locked`, `404` if `lessonSlug` does not exist. |
-| **Persistent Entities** | `SpeakingLesson` (extended with scenario context fields and summary counts), `LessonRole` (2 ordered roles per lesson with bilingual titles & descriptions), `LessonGoal` (ordered communicative goals per lesson), `LessonKeyPattern` (ordered `EN -> VI` target phrases per lesson), and `UserLessonState` / `UserLessonProgress` (stores `selectedRoleId` per `(userId, lessonId)` even before lesson completion). | Formal tables, foreign keys, and seeded content for all 18 MVP lessons defined in `docs/specs/_shared/db-design.md` during Phase Freeze (Step 3). |
+| **API Capabilities** | 1) Get unlocked lesson context detail by `lessonSlug` (language-neutral `targetLanguageCode`, `nativeLanguageCode`, `speechLocale`, `proficiencyLevel`, `*Target`/`*Native` scenario metadata, counts, 2 roles, ordered goals, ordered key patterns with nullable `phoneticText`, learner's current `selectedRoleId` and lesson status); 2) Update authenticated learner's `selectedRoleId` for a lesson. | Defined formally in `contracts/openapi.yaml` during Phase Freeze (Step 3). Returns `401` if unauthenticated, `403` if lesson is `Locked`, `404` if `lessonSlug` does not exist. |
+| **Persistent Entities** | `SpeakingLesson` (extended with `ScenarioTarget`/`ScenarioNative` context fields), `SpeakingLessonRoles` (2 ordered roles per lesson with `*Target`/`*Native` titles & descriptions), `SpeakingLessonGoals` (ordered communicative goals), `SpeakingLessonKeyPatterns` (ordered `PhraseTarget`, nullable `PhoneticText`, `MeaningNative`), and `UserLessonProgress` (stores `SelectedRoleId` per `(UserId, LessonId)` even before lesson completion). | Formal tables, foreign keys, and seeded content for all 18 MVP lessons defined in `docs/specs/_shared/db-design.md` during Phase Freeze (Step 3). |
 | **AuthN / AuthZ** | Authenticated `USER` / `ADMIN` JWT session required (`[Authorize]`). Backend derives `userId` strictly from JWT `sub` claim (anti-IDOR) and re-evaluates sequential unlock eligibility (`BR-1`) server-side on every lesson fetch and role update so `Locked` lessons cannot be bypassed via direct API calls. | Inherits `BaseApiController` `[Authorize]` default. |
 
 ## 4. Required UI States

@@ -1,7 +1,7 @@
 ---
 feature: 003-shadowing-practice
-version: "1.0"
-last_updated: "2026-12-28"
+version: "1.1"
+last_updated: "2026-12-29"
 status: active
 stitch_project_id: "projects/8363484811479868116"
 stitch_screen_ids:
@@ -17,7 +17,7 @@ stitch_screen_ids:
 - **Objective:** Guide authenticated learners through an ordered, turn-by-turn shadowing drill (`1. Listen -> 2. Mimic -> 3. Word Match`) inside the `02 Shadowing` tab of `/speaking/topics/:lessonSlug`, practicing every dialogue turn across both roles to build ear familiarity and spoken fluency with immediate, non-punitive feedback before advancing to `03 Role-Play` (`004-scripted-roleplay`).
 - **Note on Stitch Visual Contract:** The 3 attached Stitch screens (`Nghe mẫu`, `Nhại theo`, `So Khớp`) represent **3 interactive states of the single active turn frame** inside the `02 Shadowing` tab — not 3 separate routes.
 - **In Scope:**
-  - Read-only loading of the lesson's ordered dialogue turns (both roles, ascending `1..N`, English target text, Vietnamese translation) inside the shared 4-step Lesson Workspace shell from `002-lesson-context`.
+  - Read-only loading of the lesson's ordered dialogue turns (both roles, ascending `1..N`, `textTarget`, nullable `phoneticText`, `textNative`) inside the shared 4-step Lesson Workspace shell from `002-lesson-context` (with static UI labels managed by FE i18n, Vietnamese per Stitch in Phase 1).
   - Step-indicator header (`1. Nghe mẫu` -> `2. Nhại theo` -> `3. So khớp`) reflecting the active turn's current drill phase.
   - Ordered list of all dialogue turn cards displaying speaker role label and turn number (e.g., `Người địa phương · 1`), English sentence, and per-card on-demand `translate` toggle revealing the Vietnamese meaning.
   - Interactive 3-state drill frame rendered on the currently active turn:
@@ -48,7 +48,7 @@ stitch_screen_ids:
 
 ### Flow 2: Mimic Recording & Word-Match Feedback (`Mimic -> Word Match`)
 1. On the active turn in `Listen` state, the learner clicks `Record your turn` (`Ghi âm lượt của bạn`).
-2. The app cancels any active TTS playback, starts browser `SpeechRecognition` (`en-US`), transitions the active turn frame into the **Mimic** state (`Nhại theo`, step indicator highlights `2. Mimic`), and displays the `LISTENING` badge (`ĐANG NGHE`) and `Speak now` prompt (`Mời bạn nói`).
+2. The app cancels any active TTS playback, starts browser `SpeechRecognition` using the lesson's `speechLocale` (`en-US` in Phase 1), transitions the active turn frame into the **Mimic** state (`Nhại theo`, step indicator highlights `2. Mimic`), and displays the `LISTENING` badge (`ĐANG NGHE`) and `Speak now` prompt (`Mời bạn nói`).
 3. When the learner finishes speaking (auto-end on silence or manual Stop), the app stops capture, runs normalized client-side word comparison against the target sentence, and transitions the active turn frame into the **Word Match** state (`So khớp`, step indicator highlights `3. So khớp`).
 4. The card highlights unrecognized words inline, displays `Matched X of Y` (pass/success styling when `matched / total >= 0.70`, encouraging neutral/retry styling when `< 0.70`), lists unrecognized words (if any), displays the raw STT transcript, offers `volume_up` replay and `Record again`, and enables `Continue`.
 
@@ -82,8 +82,8 @@ stitch_screen_ids:
 | Layer | Affected Area / Capability | Notes |
 | :--- | :--- | :--- |
 | **Frontend** | `features/shadowing-practice/` inside the shared `/speaking/topics/:lessonSlug` Lesson Workspace shell (3-step indicator, ordered dialogue turn list, 3-state active turn drill frame, inline word-match highlighter, sticky bottom bar), pure word-matching utility, and shared browser Web Speech STT hook (`apps/web/src/hooks/use-speech-recognition.ts`) reusing `use-speech-synthesis.ts`. | Strictly obeys Bulletproof React unidirectional flow; `use-speech-recognition.ts` and `use-speech-synthesis.ts` MUST live in `apps/web/src/hooks/`, NEVER inside `features/shadowing-practice/api/`. Zero per-turn mutation calls. |
-| **API Capabilities** | Read-only endpoint to retrieve a lesson's ordered dialogue script turns (`turnOrder`, `roleId`, `roleTitleEn/Vi`, `textEn`, `textVi`) by `lessonSlug` (may be served as a dedicated turns endpoint or unified under the lesson workspace detail endpoint decided during Phase Freeze). | Defined formally in `contracts/openapi.yaml` at Step 3 Phase Freeze. Returns `401` if unauthenticated, `403` if lesson is `Locked`, `404` if `lessonSlug` is unknown. |
-| **Persistent Entities** | `SpeakingLessonTurn` (belongs to `SpeakingLesson` and references `LessonRole`; stores `turnOrder`, `textEn`, `textVi`). Zero new per-user write tables in `003-shadowing-practice` — shadowing drill state is client-side only. | Seeded for all 18 MVP lessons (`6–8` dialogue turns per lesson) in `docs/specs/_shared/db-design.md` during Phase Freeze. |
+| **API Capabilities** | Read-only endpoint to retrieve a lesson's ordered dialogue script turns (`turnOrder`, `roleId`, `roleCode`, `roleTitleTarget`, `roleTitleNative`, `textTarget`, `phoneticText`, `textNative`) by `lessonSlug`. | Defined formally in `contracts/openapi.yaml` at Step 3 Phase Freeze. Returns `401` if unauthenticated, `403` if lesson is `Locked`, `404` if `lessonSlug` is unknown. |
+| **Persistent Entities** | `SpeakingLessonTurns` (belongs to `SpeakingLessons` and references `SpeakingLessonRoles`; stores `TurnOrder`, `TextTarget`, nullable `PhoneticText`, `TextNative`). Zero new per-user write tables in `003-shadowing-practice` — shadowing drill state is client-side only. | Seeded for all 18 MVP lessons (`6–8` dialogue turns per lesson) in `docs/specs/_shared/db-design.md` during Phase Freeze. |
 | **AuthN / AuthZ** | Authenticated `USER` / `ADMIN` JWT session required (`[Authorize]`). Backend validates caller `userId` from JWT `sub` claim and enforces sequential unlock (`BR-1` from `001`/`002`) before returning the dialogue script. | Inherits `BaseApiController` `[Authorize]` default. |
 
 ## 4. Required UI States

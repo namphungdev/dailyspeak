@@ -1,6 +1,6 @@
 ---
 feature: 004-scripted-roleplay
-version: "1.0"
+version: "1.1"
 last_updated: "2026-12-29"
 status: active
 stitch_project_id: "projects/8363484811479868116"
@@ -13,7 +13,7 @@ stitch_screen_ids:
 
 ## 1. Overview & Scope
 - **Feature Type:** Full-Stack UI
-- **Objective:** Let authenticated learners perform the lesson's scripted alternating dialogue inside the `03 Role-Play` tab of `/speaking/topics/:lessonSlug`, choosing either role (synced with `01 Context`), speaking their highlighted lines while the partner role plays back via TTS, and persisting their Role-Play completion state to the backend before moving into free-form AI conversation (`005-ai-conversation`).
+- **Objective:** Let authenticated learners perform the lesson's scripted alternating dialogue inside the `03 Role-Play` tab of `/speaking/topics/:lessonSlug`, choosing either role (synced with `01 Context`), speaking their highlighted lines while the partner role plays back via TTS using the lesson's `speechLocale` (`en-US` in Phase 1), and persisting their Role-Play completion state to the backend before moving into free-form AI conversation (`005-ai-conversation`). Static UI labels remain in Frontend i18n (Vietnamese per Stitch in Phase 1).
 - **In Scope:**
   - Alternating dialogue script view reusing the lesson's ordered `SpeakingLessonTurn` script (`003-shadowing-practice`) and the learner's persisted `selectedRoleId` (`002-lesson-context`).
   - Inline 2-option Role Switcher (`Vai của bạn`) showing Role 1 and Role 2; **disabled while a Role-Play session is actively running** and enabled when idle/stopped/completed (updates persisted `selectedRoleId` on change).
@@ -84,7 +84,7 @@ stitch_screen_ids:
 | :--- | :--- | :--- |
 | **Frontend** | `features/scripted-roleplay/` inside the shared `/speaking/topics/:lessonSlug` Lesson Workspace shell (inline Role Switcher with running-lock, alternating highlighted dialogue bubble list with per-bubble translate & replay, auto-advancing turn runner state machine, lightweight inline match badge, completion banner, Start/Stop footer). Reuses shared hooks `apps/web/src/hooks/use-speech-synthesis.ts`, `apps/web/src/hooks/use-speech-recognition.ts`, and pure word-match helper (located in `src/utils/` so features never cross-import). | Strictly obeys Bulletproof React unidirectional flow (`shared -> features -> app`); zero cross-feature imports between `features/scripted-roleplay/` and `features/shadowing-practice/` or `features/lesson-context/`. |
 | **API Capabilities** | 1) Reuses `002-lesson-context` role-update endpoint (`selectedRoleId`); 2) Reuses `003-shadowing-practice` read-only dialogue turns endpoint; 3) **New:** Record Role-Play completion for `(lessonSlug, roleId, completedTurnCount, totalTurnCount, skippedTurnCount, avgMatchPercent?)`; 4) **New (or merged into lesson context/state):** Read persisted Role-Play completion status (`isCompleted`, `completedRoleIds`, `lastCompletedAtUtc`, `runCount`). | Defined formally in `contracts/openapi.yaml` at Step 3 Phase Freeze. Returns `401` unauthenticated, `403` if lesson is `Locked`, `400` if `roleId` does not belong to the lesson or counts are invalid, `404` if `lessonSlug` not found. |
-| **Persistent Entities** | `UserRolePlayCompletion` (or `UserRolePlayProgress` keyed uniquely by `(userId, lessonId, roleId)` storing `FirstCompletedAtUtc`, `LastCompletedAtUtc`, `RunCount`, `LastCompletedTurnCount`, `LastSkippedTurnCount`, `LastAvgMatchPercent`). Reuses `SpeakingLessonTurn`, `LessonRole`, and `UserLessonState` (`selectedRoleId`). | Formal schema and indexes defined in `docs/specs/_shared/db-design.md` during Phase Freeze. |
+| **Persistent Entities** | `UserRolePlayCompletions` (keyed uniquely by `(UserId, LessonId, RoleId)` storing `FirstCompletedAtUtc`, `LastCompletedAtUtc`, `RunCount`, `LastCompletedTurnCount`, `LastTotalTurnCount`, `LastSkippedTurnCount`, `LastAvgMatchPercent`). Reuses `SpeakingLessonTurns`, `SpeakingLessonRoles`, and `UserLessonProgress` (`SelectedRoleId`). | Formal schema and indexes defined in `docs/specs/_shared/db-design.md` during Phase Freeze. |
 | **AuthN / AuthZ** | Authenticated `USER` / `ADMIN` JWT session required (`[Authorize]`). Backend derives `userId` strictly from JWT `sub` claim (anti-IDOR), validates `roleId` belongs to `lessonSlug`, and enforces sequential unlock (`BR-1` from `001`/`002`) server-side on every read and completion write. | Inherits `BaseApiController` `[Authorize]` default. |
 
 ## 4. Required UI States
