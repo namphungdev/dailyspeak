@@ -57,7 +57,7 @@ Strictly enforce **`Phase 1 (Lightweight Checklist Plan -> Quick Approval) -> Ph
 1. **Deterministic Harness Verification:** Run the full verification suite registered in `harness/checks.tsv` (`pre-push` / `ci` checks including `skills-validate`, `no-inline-disables`, `tests-not-weakened`, `openapi-ref-allowlist`, `secrets-and-paths`, `context-budget`, `doc-garden-links`, `arch-boundaries`, plus FE/BE builds and tests) and confirm `exit 0`.
 2. **Diff Security Audit:** Audit the feature diff against [E2E Audit & Sync Guide](references/e2e-audit-and-sync-guide.md) (AuthZ on every new endpoint, XSS/SQLi safety, zero internal DB field leakage, zero secrets in diff).
 3. **Synchronize Living Docs, Audit Log & Rollback Checkpoint:**
-   - Verify `docs/specs/###-feature/spec.md` (including `stitch_project_id` / `stitch_screen_ids`) and `docs/specs/_shared/DESIGN.md` match final delivered behavior.
+   - Verify `docs/specs/###-feature/spec.md` (including `stitch_project_id` / `stitch_screen_ids`), `docs/specs/_shared/DESIGN.md`, and `docs/specs/_shared/db-design.md` (when present) match final delivered behavior.
    - Verify `docs/decisions/INDEX.md` reflects any Human-accepted ADR from this feature.
    - Create a concise `10–15` line audit entry at `docs/log/YYYYMMDD-<feature>-<slug>.md` using [E2E Checklist & Log Template](assets/e2e-checklist-and-log-template.md).
    - Stamp the current feature-branch commit hash and intended rollback **Git Tag Checkpoint** (for example, `checkpoint/<feature>-v1.0`) into the feature's plan file(s) (`docs/plans/YYYYMMDD-HHMM-<feature>-<fe|be>.md`), and output the exact post-merge `git tag` command for the Human.

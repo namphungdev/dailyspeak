@@ -1,15 +1,5 @@
-# Shared Design Tokens & Visual System (`docs/specs/_shared/`)
+# Deprecated: Legacy Design Tokens (`docs/specs/_shared/design-tokens.md`)
 
-> Referenced by Step 2 (`np-ui-design`) Reuse Check and Step 4 (`np-plan` / `np-execute` with `task_type: frontend`). Keep in sync with `apps/web/src/index.css` and `apps/web/tailwind.config.cjs`.
+> **DEPRECATED:** This file is superseded by [DESIGN.md](DESIGN.md), which is the canonical shared Design System synced from Google Stitch (`projects/8363484811479868116`). The legacy `Liquid Glass UI` theme rules have been retired.
 
-## 1. Visual Language
-- **Theme Family:** Liquid Glass UI (translucent surfaces, crisp hairline borders, high-contrast accessible typography).
-- **Layout Primitives:** Responsive desktop-first workspace shell with persistent navigation header, clear focus rings, and graceful mobile stacking.
-
-## 2. Required Interactive States (Every UI Feature)
-Every `docs/specs/###-feature/prototype.html` and production feature screen MUST explicitly model:
-1. **Populated Data**
-2. **Empty State** (clear guidance + primary CTA)
-3. **Loading State** (layout-preserving skeletons)
-4. **Error State** (recoverable message mapped to contract error envelope + retry action)
-5. **Validation / Modal / Form States** (inline field feedback matching contract constraints)
+All UI features (`001-speaking-hub` and subsequent Step 2/4 screens) MUST reference [DESIGN.md](DESIGN.md) for colors, typography, layout shells, spacing, motion, shapes, and component state specifications, and model the 5 required interactive UI states (Populated Data, Empty State, Loading State, Error State, and Validation / Modal / Form States) per `docs/specs/###-feature/spec.md`.

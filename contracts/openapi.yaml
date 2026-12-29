@@ -1,22 +1,39 @@
 openapi: 3.1.0
 info:
   title: DailySpeak API
-  version: 0.1.0
+  version: 1.0.0
+  license:
+    name: Proprietary
   description: >
-    Single Canonical API Contract (Living Truth) for DailySpeak.
+    Single Canonical API Contract (Living Truth) for DailySpeak Phase 1 (001-005),
+    designed with language-neutral Target/Native fields for multi-language scalability.
     Updated strictly through Step 3 (np-contract-freeze) or the 7-Step Contract
     Change Protocol (np-contract-change). Backend Swagger/OpenAPI tooling must
     never overwrite this file.
 servers:
   - url: http://localhost:5000
     description: Local development / isolated test server
+tags:
+  - name: System
+    description: Service health and diagnostics
+  - name: Auth
+    description: Email/password authentication and session lifecycle
+  - name: Speaking Hub
+    description: Public catalog and learner speaking progress, roadmaps, and streak
+  - name: Lesson Workspace
+    description: Lesson context, role selection, shadowing dialogue script, and scripted role-play
+  - name: AI Conversation
+    description: Free-form AI conversation with Luka and lesson completion
+
 paths:
   /health:
     get:
       operationId: getHealth
       summary: Service health status
+      description: Returns the current health status of the API service.
       tags:
         - System
+      security: []
       responses:
         "200":
           description: Service is healthy
@@ -24,13 +41,730 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+
+  /api/auth/register:
+    post:
+      operationId: register
+      summary: Register a new learner account
+      description: Creates a new learner account using email and password and returns an active JWT session.
+      tags:
+        - Auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterBaseRequest"
+      responses:
+        "201":
+          description: Account registered and session issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/auth/login:
+    post:
+      operationId: login
+      summary: Sign in with email and password
+      description: Authenticates a learner by email and password and issues access and refresh tokens.
+      tags:
+        - Auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBaseRequest"
+      responses:
+        "200":
+          description: Login succeeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/auth/refresh:
+    post:
+      operationId: refreshToken
+      summary: Refresh JWT access token
+      description: Exchanges a valid refresh token for a rotated access and refresh token pair.
+      tags:
+        - Auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenBaseRequest"
+      responses:
+        "200":
+          description: Tokens refreshed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/auth/logout:
+    post:
+      operationId: logout
+      summary: Sign out and revoke refresh token
+      description: Revokes the active refresh token (if supplied) for the authenticated learner.
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoutBaseRequest"
+      responses:
+        "200":
+          description: Signed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmptySuccessResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/auth/me:
+    get:
+      operationId: getCurrentUser
+      summary: Get current authenticated learner profile
+      description: Returns the authenticated user's profile derived from the JWT sub claim.
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/topics:
+    get:
+      operationId: getPublicSpeakingTopics
+      summary: List public preset speaking topics
+      description: Returns public read-only speaking topics for guest preview on /speaking.
+      tags:
+        - Speaking Hub
+      security: []
+      parameters:
+        - name: level
+          in: query
+          required: false
+          description: Optional proficiency level filter (e.g. A1, A2, HSK1, N5, TOPIK1).
+          schema:
+            type: string
+            maxLength: 16
+        - name: targetLang
+          in: query
+          required: false
+          description: Target language code (defaults to "en").
+          schema:
+            type: string
+            maxLength: 10
+            default: en
+        - name: nativeLang
+          in: query
+          required: false
+          description: Native language code (defaults to "vi").
+          schema:
+            type: string
+            maxLength: 10
+            default: vi
+        - name: track
+          in: query
+          required: false
+          description: Speaking track filter (defaults to Lessons).
+          schema:
+            $ref: "#/components/schemas/SpeakingTrack"
+      responses:
+        "200":
+          description: Public topic catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicTopicListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/topics/{topicSlug}:
+    get:
+      operationId: getPublicSpeakingTopicDetail
+      summary: Get public topic detail and ordered lesson summaries
+      description: Returns a public topic and its ordered lessons in read-only mode without learner progress.
+      tags:
+        - Speaking Hub
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/TopicSlugParam"
+      responses:
+        "200":
+          description: Public topic detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicTopicDetailResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/me/topics:
+    get:
+      operationId: getLearnerSpeakingTopics
+      summary: Get learner speaking topics with per-topic progress
+      description: Returns speaking topics with completed counts and current lesson slug for the authenticated learner.
+      tags:
+        - Speaking Hub
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: level
+          in: query
+          required: false
+          description: Optional proficiency level filter (e.g. A1, A2, HSK1, N5, TOPIK1).
+          schema:
+            type: string
+            maxLength: 16
+        - name: targetLang
+          in: query
+          required: false
+          description: Target language code (defaults to "en").
+          schema:
+            type: string
+            maxLength: 10
+            default: en
+        - name: nativeLang
+          in: query
+          required: false
+          description: Native language code (defaults to "vi").
+          schema:
+            type: string
+            maxLength: 10
+            default: vi
+        - name: track
+          in: query
+          required: false
+          description: Speaking track filter (defaults to Lessons).
+          schema:
+            $ref: "#/components/schemas/SpeakingTrack"
+      responses:
+        "200":
+          description: Learner topic overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearnerTopicListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/me/topics/{topicSlug}/roadmap:
+    get:
+      operationId: getLearnerTopicRoadmap
+      summary: Get learner vertical lesson roadmap for a topic
+      description: Returns ordered lessons for a topic with server-derived Completed, Current, or Locked states.
+      tags:
+        - Speaking Hub
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TopicSlugParam"
+      responses:
+        "200":
+          description: Learner topic roadmap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearnerTopicRoadmapResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/me/streak:
+    get:
+      operationId: getLearnerStreak
+      summary: Get learner daily speaking streak
+      description: Computes consecutive local calendar days with completed lessons using the supplied IANA timezone (fallback UTC).
+      tags:
+        - Speaking Hub
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: timezone
+          in: query
+          required: false
+          description: Browser IANA timezone identifier (e.g. Asia/Ho_Chi_Minh). Invalid or missing values fall back to UTC.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Learner daily streak summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearnerStreakResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/lessons/{lessonSlug}:
+    get:
+      operationId: getLessonContext
+      summary: Get unlocked lesson context and shared workspace state
+      description: Returns bilingual scenario metadata, roles, goals, key patterns, persisted selectedRoleId, and role-play completion summary. Rejects Locked lessons with 403.
+      tags:
+        - Lesson Workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LessonSlugParam"
+      responses:
+        "200":
+          description: Unlocked lesson context
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonContextResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/lessons/{lessonSlug}/role:
+    put:
+      operationId: updateLessonSelectedRole
+      summary: Update learner selected role for a lesson
+      description: Persists the learner's selected role (shared across 01-04 tabs) for an unlocked lesson.
+      tags:
+        - Lesson Workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LessonSlugParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLessonRoleBaseRequest"
+      responses:
+        "200":
+          description: Selected role updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonRoleSelectionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/lessons/{lessonSlug}/turns:
+    get:
+      operationId: getLessonDialogueTurns
+      summary: Get ordered dialogue turns for Shadowing and Role-Play
+      description: Returns read-only ordered dialogue turns across both roles for an unlocked lesson.
+      tags:
+        - Lesson Workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LessonSlugParam"
+      responses:
+        "200":
+          description: Ordered lesson dialogue turns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonDialogueTurnsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/lessons/{lessonSlug}/roleplay/status:
+    get:
+      operationId: getLessonRolePlayStatus
+      summary: Get learner scripted role-play completion status
+      description: Returns role-play completion records per role for an unlocked lesson.
+      tags:
+        - Lesson Workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LessonSlugParam"
+      responses:
+        "200":
+          description: Role-play completion status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RolePlayStatusResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/lessons/{lessonSlug}/roleplay/complete:
+    post:
+      operationId: completeLessonRolePlay
+      summary: Record scripted role-play completion
+      description: Persists role-play completion metrics for (userId, lessonId, roleId). Does not mark the lesson Completed or increment streak.
+      tags:
+        - Lesson Workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LessonSlugParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteRolePlayBaseRequest"
+      responses:
+        "200":
+          description: Role-play completion persisted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RolePlayStatusResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/lessons/{lessonSlug}/conversation/readiness:
+    get:
+      operationId: getConversationReadiness
+      summary: Get 04 Conversation readiness metadata
+      description: Returns the lesson's 2 scenarios, 4 repair phrases, active InProgress session summary (if any), and daily turn quota.
+      tags:
+        - AI Conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LessonSlugParam"
+      responses:
+        "200":
+          description: Conversation readiness metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationReadinessResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/lessons/{lessonSlug}/conversation/sessions:
+    post:
+      operationId: startOrResumeConversationSession
+      summary: Start or resume an AI conversation session
+      description: Resumes a matching InProgress session for (userId, lessonId, roleCode, variationCode, style) or auto-abandons any prior InProgress session and creates a new one with Luka's opening greeting.
+      tags:
+        - AI Conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LessonSlugParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartConversationBaseRequest"
+      responses:
+        "200":
+          description: Active conversation session with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/conversation/sessions/{sessionId}:
+    get:
+      operationId: getConversationSession
+      summary: Get AI conversation session detail and messages
+      description: Returns the conversation session, message history, and lesson reference data for the owning learner.
+      tags:
+        - AI Conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/SessionIdParam"
+      responses:
+        "200":
+          description: Conversation session detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSessionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/conversation/sessions/{sessionId}/turns:
+    post:
+      operationId: sendConversationTurn
+      summary: Send a learner turn and receive Luka's reply
+      description: Persists the learner's text turn, invokes Gemini (gemini-2.5-flash), returns Luka's structured reply with suggestedReplyTarget and goalAchieved, and completes the lesson when eligible.
+      tags:
+        - AI Conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/SessionIdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendConversationTurnBaseRequest"
+      responses:
+        "200":
+          description: Turn processed with Luka reply and completion outcome
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationTurnResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/speaking/conversation/sessions/{sessionId}/abandon:
+    post:
+      operationId: abandonConversationSession
+      summary: End an active AI conversation session early
+      description: Marks an InProgress session as Abandoned without completing the lesson or incrementing Daily Streak.
+      tags:
+        - AI Conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/SessionIdParam"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AbandonConversationBaseRequest"
+      responses:
+        "200":
+          description: Session abandoned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbandonConversationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  parameters:
+    TopicSlugParam:
+      name: topicSlug
+      in: path
+      required: true
+      description: Globally unique topic URL slug.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 120
+    LessonSlugParam:
+      name: lessonSlug
+      in: path
+      required: true
+      description: Globally unique lesson URL slug.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 120
+    SessionIdParam:
+      name: sessionId
+      in: path
+      required: true
+      description: Conversation session UUID.
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation or business-rule input error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+    Unauthorized:
+      description: Authentication required or token invalid/expired
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+    Forbidden:
+      description: Caller is not authorized or requested lesson is Locked
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+    NotFound:
+      description: Requested resource was not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+    Conflict:
+      description: Resource conflict (e.g. duplicate email)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+    TooManyRequests:
+      description: Daily AI conversation turn quota or rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+    BadGateway:
+      description: Upstream AI provider returned an invalid response
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+    ServiceUnavailable:
+      description: Upstream AI provider temporarily unavailable or timed out
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+    InternalServerError:
+      description: Unexpected internal server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaseErrorResponse"
+
   schemas:
+    # ------------------------------------------------------------------
+    # Common Envelopes & Primitives
+    # ------------------------------------------------------------------
     HealthResponse:
       type: object
       required:
@@ -39,6 +773,19 @@ components:
         status:
           type: string
           example: Healthy
+
+    RequestMeta:
+      type: object
+      properties:
+        requestId:
+          type: ["string", "null"]
+        clientIp:
+          type: ["string", "null"]
+        userAgent:
+          type: ["string", "null"]
+        locale:
+          type: ["string", "null"]
+
     ApiErrorDetail:
       type: object
       required:
@@ -49,6 +796,7 @@ components:
           type: string
         message:
           type: string
+
     BaseErrorResponse:
       type: object
       required:
@@ -63,8 +811,1498 @@ components:
         error:
           type: string
         details:
-          type:
-            - array
-            - "null"
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    EmptySuccessResponse:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: integer
+          format: int32
+          example: 200
+        data:
+          type: "null"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    # ------------------------------------------------------------------
+    # Domain Enums
+    # ------------------------------------------------------------------
+    UserRole:
+      type: string
+      enum:
+        - USER
+        - ADMIN
+
+    SpeakingTrack:
+      type: string
+      enum:
+        - Lessons
+
+    LessonProgressStatus:
+      type: string
+      enum:
+        - Completed
+        - Current
+        - Locked
+
+    StreakStatus:
+      type: string
+      enum:
+        - Zero
+        - PendingToday
+        - CompletedToday
+
+    RoleCode:
+      type: string
+      enum:
+        - a
+        - b
+
+    ConversationVariation:
+      type: string
+      enum:
+        - v1
+        - v2
+
+    ConversationStyle:
+      type: string
+      enum:
+        - coach
+        - natural
+
+    ConversationSessionStatus:
+      type: string
+      enum:
+        - InProgress
+        - Completed
+        - Abandoned
+
+    ConversationMessageSender:
+      type: string
+      enum:
+        - User
+        - Assistant
+
+    # ------------------------------------------------------------------
+    # Auth Schemas
+    # ------------------------------------------------------------------
+    AuthUser:
+      type: object
+      required:
+        - id
+        - email
+        - displayName
+        - initials
+        - avatarUrl
+        - role
+        - preferredTargetLanguageCode
+        - preferredNativeLanguageCode
+        - createdAtUtc
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+        initials:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        role:
+          $ref: "#/components/schemas/UserRole"
+        preferredTargetLanguageCode:
+          type: string
+          example: en
+        preferredNativeLanguageCode:
+          type: string
+          example: vi
+        createdAtUtc:
+          type: string
+          format: date-time
+
+    AuthSessionData:
+      type: object
+      required:
+        - accessToken
+        - refreshToken
+        - expiresAtUtc
+        - user
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresAtUtc:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/AuthUser"
+
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+        - confirmPassword
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 256
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        confirmPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 256
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+
+    LogoutRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: ["string", "null"]
+
+    RegisterBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/RegisterRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    LoginBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/LoginRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    RefreshTokenBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/RefreshTokenRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    LogoutBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/LogoutRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    AuthSessionResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/AuthSessionData"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    AuthUserResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/AuthUser"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    # ------------------------------------------------------------------
+    # Speaking Hub (001-speaking-hub)
+    # ------------------------------------------------------------------
+    PublicTopicSummary:
+      type: object
+      required:
+        - id
+        - slug
+        - targetLanguageCode
+        - nativeLanguageCode
+        - speechLocale
+        - titleTarget
+        - titleNative
+        - descriptionTarget
+        - descriptionNative
+        - proficiencyLevel
+        - track
+        - sortOrder
+        - totalLessons
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        targetLanguageCode:
+          type: string
+          example: en
+        nativeLanguageCode:
+          type: string
+          example: vi
+        speechLocale:
+          type: string
+          example: en-US
+        titleTarget:
+          type: string
+        titleNative:
+          type: string
+        descriptionTarget:
+          type: string
+        descriptionNative:
+          type: string
+        proficiencyLevel:
+          type: string
+          maxLength: 16
+          example: A1
+        track:
+          $ref: "#/components/schemas/SpeakingTrack"
+        sortOrder:
+          type: integer
+          format: int32
+        totalLessons:
+          type: integer
+          format: int32
+
+    PublicLessonSummary:
+      type: object
+      required:
+        - id
+        - slug
+        - titleTarget
+        - titleNative
+        - descriptionTarget
+        - descriptionNative
+        - categoryTag
+        - sortOrder
+        - estimatedMinutes
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        titleTarget:
+          type: string
+        titleNative:
+          type: string
+        descriptionTarget:
+          type: string
+        descriptionNative:
+          type: string
+        categoryTag:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+        estimatedMinutes:
+          type: integer
+          format: int32
+
+    PublicTopicDetail:
+      type: object
+      required:
+        - topic
+        - lessons
+      properties:
+        topic:
+          $ref: "#/components/schemas/PublicTopicSummary"
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicLessonSummary"
+
+    LearnerTopicSummary:
+      type: object
+      required:
+        - id
+        - slug
+        - targetLanguageCode
+        - nativeLanguageCode
+        - speechLocale
+        - titleTarget
+        - titleNative
+        - descriptionTarget
+        - descriptionNative
+        - proficiencyLevel
+        - track
+        - sortOrder
+        - totalLessons
+        - completedLessons
+        - currentLessonSlug
+        - isTopicCompleted
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        targetLanguageCode:
+          type: string
+          example: en
+        nativeLanguageCode:
+          type: string
+          example: vi
+        speechLocale:
+          type: string
+          example: en-US
+        titleTarget:
+          type: string
+        titleNative:
+          type: string
+        descriptionTarget:
+          type: string
+        descriptionNative:
+          type: string
+        proficiencyLevel:
+          type: string
+          maxLength: 16
+          example: A1
+        track:
+          $ref: "#/components/schemas/SpeakingTrack"
+        sortOrder:
+          type: integer
+          format: int32
+        totalLessons:
+          type: integer
+          format: int32
+        completedLessons:
+          type: integer
+          format: int32
+        currentLessonSlug:
+          type: ["string", "null"]
+        isTopicCompleted:
+          type: boolean
+
+    LearnerRoadmapLesson:
+      type: object
+      required:
+        - id
+        - slug
+        - titleTarget
+        - titleNative
+        - descriptionTarget
+        - descriptionNative
+        - categoryTag
+        - sortOrder
+        - estimatedMinutes
+        - status
+        - completedAtUtc
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        titleTarget:
+          type: string
+        titleNative:
+          type: string
+        descriptionTarget:
+          type: string
+        descriptionNative:
+          type: string
+        categoryTag:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+        estimatedMinutes:
+          type: integer
+          format: int32
+        status:
+          $ref: "#/components/schemas/LessonProgressStatus"
+        completedAtUtc:
+          type: ["string", "null"]
+          format: date-time
+
+    LearnerTopicRoadmap:
+      type: object
+      required:
+        - topic
+        - lessons
+        - isTopicCompleted
+      properties:
+        topic:
+          $ref: "#/components/schemas/LearnerTopicSummary"
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearnerRoadmapLesson"
+        isTopicCompleted:
+          type: boolean
+
+    LearnerStreakSummary:
+      type: object
+      required:
+        - streakDays
+        - status
+        - completedToday
+        - resolvedTimezone
+        - lastCompletedAtUtc
+      properties:
+        streakDays:
+          type: integer
+          format: int32
+          minimum: 0
+        status:
+          $ref: "#/components/schemas/StreakStatus"
+        completedToday:
+          type: boolean
+        resolvedTimezone:
+          type: string
+        lastCompletedAtUtc:
+          type: ["string", "null"]
+          format: date-time
+
+    PublicTopicListResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicTopicSummary"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    PublicTopicDetailResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/PublicTopicDetail"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    LearnerTopicListResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearnerTopicSummary"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    LearnerTopicRoadmapResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/LearnerTopicRoadmap"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    LearnerStreakResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/LearnerStreakSummary"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    # ------------------------------------------------------------------
+    # Lesson Workspace (002, 003, 004)
+    # ------------------------------------------------------------------
+    LessonRoleItem:
+      type: object
+      required:
+        - id
+        - roleCode
+        - sortOrder
+        - titleTarget
+        - titleNative
+        - descriptionTarget
+        - descriptionNative
+      properties:
+        id:
+          type: string
+          format: uuid
+        roleCode:
+          $ref: "#/components/schemas/RoleCode"
+        sortOrder:
+          type: integer
+          format: int32
+        titleTarget:
+          type: string
+        titleNative:
+          type: string
+        descriptionTarget:
+          type: string
+        descriptionNative:
+          type: string
+
+    LessonGoalItem:
+      type: object
+      required:
+        - id
+        - sortOrder
+        - textTarget
+        - textNative
+      properties:
+        id:
+          type: string
+          format: uuid
+        sortOrder:
+          type: integer
+          format: int32
+        textTarget:
+          type: string
+        textNative:
+          type: string
+
+    LessonKeyPatternItem:
+      type: object
+      required:
+        - id
+        - sortOrder
+        - phraseTarget
+        - phoneticText
+        - meaningNative
+      properties:
+        id:
+          type: string
+          format: uuid
+        sortOrder:
+          type: integer
+          format: int32
+        phraseTarget:
+          type: string
+        phoneticText:
+          type: ["string", "null"]
+        meaningNative:
+          type: string
+
+    RolePlayCompletionSummary:
+      type: object
+      required:
+        - isCompleted
+        - completedRoleIds
+        - lastCompletedAtUtc
+      properties:
+        isCompleted:
+          type: boolean
+        completedRoleIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        lastCompletedAtUtc:
+          type: ["string", "null"]
+          format: date-time
+
+    LessonContextDetail:
+      type: object
+      required:
+        - lessonId
+        - lessonSlug
+        - topicSlug
+        - targetLanguageCode
+        - nativeLanguageCode
+        - speechLocale
+        - topicTitleTarget
+        - topicTitleNative
+        - proficiencyLevel
+        - titleTarget
+        - titleNative
+        - scenarioTarget
+        - scenarioNative
+        - status
+        - dialogueTurnCount
+        - keyPatternCount
+        - scenarioCount
+        - selectedRoleId
+        - roles
+        - goals
+        - keyPatterns
+        - rolePlaySummary
+      properties:
+        lessonId:
+          type: string
+          format: uuid
+        lessonSlug:
+          type: string
+        topicSlug:
+          type: string
+        targetLanguageCode:
+          type: string
+          example: en
+        nativeLanguageCode:
+          type: string
+          example: vi
+        speechLocale:
+          type: string
+          example: en-US
+        topicTitleTarget:
+          type: string
+        topicTitleNative:
+          type: string
+        proficiencyLevel:
+          type: string
+          maxLength: 16
+          example: A1
+        titleTarget:
+          type: string
+        titleNative:
+          type: string
+        scenarioTarget:
+          type: string
+        scenarioNative:
+          type: string
+        status:
+          $ref: "#/components/schemas/LessonProgressStatus"
+        dialogueTurnCount:
+          type: integer
+          format: int32
+        keyPatternCount:
+          type: integer
+          format: int32
+        scenarioCount:
+          type: integer
+          format: int32
+        selectedRoleId:
+          type: string
+          format: uuid
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonRoleItem"
+        goals:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonGoalItem"
+        keyPatterns:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonKeyPatternItem"
+        rolePlaySummary:
+          $ref: "#/components/schemas/RolePlayCompletionSummary"
+
+    UpdateLessonRoleRequest:
+      type: object
+      required:
+        - roleId
+      properties:
+        roleId:
+          type: string
+          format: uuid
+
+    UpdateLessonRoleBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/UpdateLessonRoleRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    LessonRoleSelectionResult:
+      type: object
+      required:
+        - lessonSlug
+        - selectedRoleId
+        - roleCode
+        - updatedAtUtc
+      properties:
+        lessonSlug:
+          type: string
+        selectedRoleId:
+          type: string
+          format: uuid
+        roleCode:
+          $ref: "#/components/schemas/RoleCode"
+        updatedAtUtc:
+          type: string
+          format: date-time
+
+    DialogueTurnItem:
+      type: object
+      required:
+        - id
+        - turnOrder
+        - roleId
+        - roleCode
+        - roleTitleTarget
+        - roleTitleNative
+        - textTarget
+        - phoneticText
+        - textNative
+      properties:
+        id:
+          type: string
+          format: uuid
+        turnOrder:
+          type: integer
+          format: int32
+        roleId:
+          type: string
+          format: uuid
+        roleCode:
+          $ref: "#/components/schemas/RoleCode"
+        roleTitleTarget:
+          type: string
+        roleTitleNative:
+          type: string
+        textTarget:
+          type: string
+        phoneticText:
+          type: ["string", "null"]
+        textNative:
+          type: string
+
+    LessonDialogueTurnsData:
+      type: object
+      required:
+        - lessonSlug
+        - selectedRoleId
+        - turns
+      properties:
+        lessonSlug:
+          type: string
+        selectedRoleId:
+          type: string
+          format: uuid
+        turns:
+          type: array
+          items:
+            $ref: "#/components/schemas/DialogueTurnItem"
+
+    RolePlayCompletionRecord:
+      type: object
+      required:
+        - roleId
+        - roleCode
+        - roleTitleTarget
+        - roleTitleNative
+        - runCount
+        - lastCompletedTurnCount
+        - lastTotalTurnCount
+        - lastSkippedTurnCount
+        - lastAvgMatchPercent
+        - firstCompletedAtUtc
+        - lastCompletedAtUtc
+      properties:
+        roleId:
+          type: string
+          format: uuid
+        roleCode:
+          $ref: "#/components/schemas/RoleCode"
+        roleTitleTarget:
+          type: string
+        roleTitleNative:
+          type: string
+        runCount:
+          type: integer
+          format: int32
+        lastCompletedTurnCount:
+          type: integer
+          format: int32
+        lastTotalTurnCount:
+          type: integer
+          format: int32
+        lastSkippedTurnCount:
+          type: integer
+          format: int32
+        lastAvgMatchPercent:
+          type: ["integer", "null"]
+          format: int32
+        firstCompletedAtUtc:
+          type: string
+          format: date-time
+        lastCompletedAtUtc:
+          type: string
+          format: date-time
+
+    RolePlayCompletionDetail:
+      type: object
+      required:
+        - lessonSlug
+        - isCompleted
+        - records
+      properties:
+        lessonSlug:
+          type: string
+        isCompleted:
+          type: boolean
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/RolePlayCompletionRecord"
+
+    CompleteRolePlayRequest:
+      type: object
+      required:
+        - roleId
+        - completedTurnCount
+        - totalTurnCount
+        - skippedTurnCount
+      properties:
+        roleId:
+          type: string
+          format: uuid
+        completedTurnCount:
+          type: integer
+          format: int32
+          minimum: 0
+        totalTurnCount:
+          type: integer
+          format: int32
+          minimum: 1
+        skippedTurnCount:
+          type: integer
+          format: int32
+          minimum: 0
+        avgMatchPercent:
+          type: ["integer", "null"]
+          format: int32
+          minimum: 0
+          maximum: 100
+
+    CompleteRolePlayBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/CompleteRolePlayRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    LessonContextResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/LessonContextDetail"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    LessonRoleSelectionResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/LessonRoleSelectionResult"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    LessonDialogueTurnsResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/LessonDialogueTurnsData"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    RolePlayStatusResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/RolePlayCompletionDetail"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    # ------------------------------------------------------------------
+    # AI Conversation (005-ai-conversation)
+    # ------------------------------------------------------------------
+    LessonScenarioItem:
+      type: object
+      required:
+        - id
+        - variationCode
+        - sortOrder
+        - titleTarget
+        - titleNative
+        - descriptionTarget
+        - descriptionNative
+      properties:
+        id:
+          type: string
+          format: uuid
+        variationCode:
+          $ref: "#/components/schemas/ConversationVariation"
+        sortOrder:
+          type: integer
+          format: int32
+        titleTarget:
+          type: string
+        titleNative:
+          type: string
+        descriptionTarget:
+          type: string
+        descriptionNative:
+          type: string
+
+    LessonRepairPhraseItem:
+      type: object
+      required:
+        - id
+        - sortOrder
+        - phraseTarget
+        - phoneticText
+        - meaningNative
+      properties:
+        id:
+          type: string
+          format: uuid
+        sortOrder:
+          type: integer
+          format: int32
+        phraseTarget:
+          type: string
+        phoneticText:
+          type: ["string", "null"]
+        meaningNative:
+          type: string
+
+    ActiveConversationSummary:
+      type: object
+      required:
+        - sessionId
+        - roleCode
+        - variationCode
+        - style
+        - learnerTurnCount
+        - maxTurns
+        - startedAtUtc
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        roleCode:
+          $ref: "#/components/schemas/RoleCode"
+        variationCode:
+          $ref: "#/components/schemas/ConversationVariation"
+        style:
+          $ref: "#/components/schemas/ConversationStyle"
+        learnerTurnCount:
+          type: integer
+          format: int32
+        maxTurns:
+          type: integer
+          format: int32
+        startedAtUtc:
+          type: string
+          format: date-time
+
+    DailyConversationQuota:
+      type: object
+      required:
+        - usedToday
+        - dailyLimit
+        - remainingToday
+      properties:
+        usedToday:
+          type: integer
+          format: int32
+        dailyLimit:
+          type: integer
+          format: int32
+        remainingToday:
+          type: integer
+          format: int32
+
+    ConversationReadinessDetail:
+      type: object
+      required:
+        - lessonSlug
+        - selectedRole
+        - partnerRole
+        - scenarios
+        - repairPhrases
+        - activeSession
+        - quota
+      properties:
+        lessonSlug:
+          type: string
+        selectedRole:
+          $ref: "#/components/schemas/LessonRoleItem"
+        partnerRole:
+          $ref: "#/components/schemas/LessonRoleItem"
+        scenarios:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonScenarioItem"
+        repairPhrases:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonRepairPhraseItem"
+        activeSession:
+          oneOf:
+            - $ref: "#/components/schemas/ActiveConversationSummary"
+            - type: "null"
+        quota:
+          $ref: "#/components/schemas/DailyConversationQuota"
+
+    StartConversationRequest:
+      type: object
+      required:
+        - roleCode
+        - variationCode
+        - style
+      properties:
+        roleCode:
+          $ref: "#/components/schemas/RoleCode"
+        variationCode:
+          $ref: "#/components/schemas/ConversationVariation"
+        style:
+          $ref: "#/components/schemas/ConversationStyle"
+
+    StartConversationBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/StartConversationRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    ConversationMessageItem:
+      type: object
+      required:
+        - id
+        - sender
+        - turnNumber
+        - contentTarget
+        - phoneticText
+        - contentNative
+        - suggestedReplyTarget
+        - goalAchieved
+        - createdAtUtc
+      properties:
+        id:
+          type: string
+          format: uuid
+        sender:
+          $ref: "#/components/schemas/ConversationMessageSender"
+        turnNumber:
+          type: integer
+          format: int32
+        contentTarget:
+          type: string
+        phoneticText:
+          type: ["string", "null"]
+        contentNative:
+          type: ["string", "null"]
+        suggestedReplyTarget:
+          type: ["string", "null"]
+        goalAchieved:
+          type: boolean
+        createdAtUtc:
+          type: string
+          format: date-time
+
+    ConversationSessionDetail:
+      type: object
+      required:
+        - sessionId
+        - lessonSlug
+        - targetLanguageCode
+        - nativeLanguageCode
+        - speechLocale
+        - lessonTitleTarget
+        - lessonTitleNative
+        - proficiencyLevel
+        - scenario
+        - learnerRole
+        - partnerRole
+        - roleCode
+        - variationCode
+        - style
+        - status
+        - learnerTurnCount
+        - maxTurns
+        - goalAchieved
+        - startedAtUtc
+        - completedAtUtc
+        - messages
+        - quota
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        lessonSlug:
+          type: string
+        targetLanguageCode:
+          type: string
+          example: en
+        nativeLanguageCode:
+          type: string
+          example: vi
+        speechLocale:
+          type: string
+          example: en-US
+        lessonTitleTarget:
+          type: string
+        lessonTitleNative:
+          type: string
+        proficiencyLevel:
+          type: string
+          maxLength: 16
+          example: A1
+        scenario:
+          $ref: "#/components/schemas/LessonScenarioItem"
+        learnerRole:
+          $ref: "#/components/schemas/LessonRoleItem"
+        partnerRole:
+          $ref: "#/components/schemas/LessonRoleItem"
+        roleCode:
+          $ref: "#/components/schemas/RoleCode"
+        variationCode:
+          $ref: "#/components/schemas/ConversationVariation"
+        style:
+          $ref: "#/components/schemas/ConversationStyle"
+        status:
+          $ref: "#/components/schemas/ConversationSessionStatus"
+        learnerTurnCount:
+          type: integer
+          format: int32
+        maxTurns:
+          type: integer
+          format: int32
+        goalAchieved:
+          type: boolean
+        startedAtUtc:
+          type: string
+          format: date-time
+        completedAtUtc:
+          type: ["string", "null"]
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationMessageItem"
+        quota:
+          $ref: "#/components/schemas/DailyConversationQuota"
+
+    SendConversationTurnRequest:
+      type: object
+      required:
+        - messageTarget
+      properties:
+        messageTarget:
+          type: string
+          minLength: 1
+          maxLength: 500
+        timezone:
+          type: ["string", "null"]
+
+    SendConversationTurnBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/SendConversationTurnRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    LessonCompletionOutcome:
+      type: object
+      required:
+        - lessonCompleted
+        - unlockedNextLessonSlug
+        - updatedStreakDays
+      properties:
+        lessonCompleted:
+          type: boolean
+        unlockedNextLessonSlug:
+          type: ["string", "null"]
+        updatedStreakDays:
+          type: ["integer", "null"]
+          format: int32
+
+    ConversationTurnResult:
+      type: object
+      required:
+        - sessionId
+        - status
+        - learnerTurnCount
+        - maxTurns
+        - goalAchieved
+        - userMessage
+        - assistantMessage
+        - completionOutcome
+        - quota
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/ConversationSessionStatus"
+        learnerTurnCount:
+          type: integer
+          format: int32
+        maxTurns:
+          type: integer
+          format: int32
+        goalAchieved:
+          type: boolean
+        userMessage:
+          $ref: "#/components/schemas/ConversationMessageItem"
+        assistantMessage:
+          $ref: "#/components/schemas/ConversationMessageItem"
+        completionOutcome:
+          $ref: "#/components/schemas/LessonCompletionOutcome"
+        quota:
+          $ref: "#/components/schemas/DailyConversationQuota"
+
+    AbandonConversationRequest:
+      type: object
+      properties:
+        reason:
+          type: ["string", "null"]
+          maxLength: 200
+
+    AbandonConversationBaseRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/AbandonConversationRequest"
+        meta:
+          $ref: "#/components/schemas/RequestMeta"
+
+    AbandonConversationResult:
+      type: object
+      required:
+        - sessionId
+        - status
+        - abandonedAtUtc
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/ConversationSessionStatus"
+        abandonedAtUtc:
+          type: string
+          format: date-time
+
+    ConversationReadinessResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/ConversationReadinessDetail"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    ConversationSessionResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/ConversationSessionDetail"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    ConversationTurnResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/ConversationTurnResult"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
+          items:
+            $ref: "#/components/schemas/ApiErrorDetail"
+
+    AbandonConversationResponse:
+      type: object
+      required:
+        - code
+        - data
+      properties:
+        code:
+          type: integer
+          format: int32
+        data:
+          $ref: "#/components/schemas/AbandonConversationResult"
+        error:
+          type: ["string", "null"]
+        details:
+          type: ["array", "null"]
           items:
             $ref: "#/components/schemas/ApiErrorDetail"

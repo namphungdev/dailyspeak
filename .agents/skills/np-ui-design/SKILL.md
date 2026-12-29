@@ -44,14 +44,28 @@ Before generating or updating screens in Stitch, print a concise **3–5 line Re
 - **Use the active runtime's interactive question/clarification tool if available** (otherwise present a concise numbered list in chat), and **WAIT for the Human's answers** before generating.
 - If the Human has already provided complete, unambiguous answers, skip redundant questions and proceed directly.
 
+### Step 2.5: Pre-Generation Wireframe & Prompt Preview (Mandatory Gate)
+Before calling `generate_screen_from_text` on Stitch MCP:
+1. Present a concise **ASCII layout wireframe** (header, nav/step pills, main content zones, footer CTAs) plus the exact **4-part Stitch prompt** (structured per `enhance-prompt` and Step 3 below) for the target screen.
+2. Wait for the Human's quick approval or layout/copy tweak before invoking Stitch MCP so multi-minute generations are never wasted on misaligned layouts.
+
 ### Step 3: Generate or Update Screens in Google Stitch (via Stitch MCP)
-1. Ensure a target Stitch project exists (`list_projects` / `create_project`) and align its design system with `docs/specs/_shared/DESIGN.md` (if present).
-2. Generate or iterate screens in Google Stitch (`generate_screen_from_text`, `edit_screens`, `generate_variants`) grounded strictly in `docs/specs/###-feature/spec.md`.
-3. **UI State Responsibility Split (No JS State Switcher):**
+1. **Resolve Project & Design System ID First:** Ensure a target Stitch project exists (`list_projects` / `create_project`). Always call `list_design_systems(projectId)` to obtain the exact `designSystem` asset ID (do not rely on `get_project.designTheme`, which can be `{}` on `DESIGN_V2` projects).
+2. **Anchor-Screen-First & Deterministic MCP Calls:**
+   - When starting a new visual direction, generate the primary anchor screen first (optionally using `generate_variants` to compare directions), lock its Design System, and then generate sibling screens/states reusing that `designSystem` ID.
+   - Generate **1 screen or 1 interactive state per call** with `generate_screen_from_text`, explicitly passing `projectId`, `deviceType`, `modelId: "GEMINI_3_8_FLASH"`, and `designSystem`.
+   - For follow-up fixes, use `edit_screens` (`selectedScreenIds`, `deviceType`, `modelId: "GEMINI_3_8_FLASH"`) with **isolated change instructions** (explicitly anchoring unchanged chrome/sections while stating only the delta) instead of regenerating from scratch.
+   - **Never retry on timeout/connection error:** Stitch may still finish generating in the background; poll `list_screens` or `get_screen` before taking any further action.
+3. **Mandatory 4-Part Holistic Stitch Prompt Contract (Per `learn/overview` & `enhance-prompt`):**
+   - **(1) DESIGN SYSTEM (REQUIRED):** Inject exact hex colors as `Descriptive Name (#hex) for functional role`, semantic color boundaries (e.g., `#15803D` strictly for Completed/Pass, `#BA1A1A` strictly for Recording/Error, `#CCFBF1` for active/objective numbers), font families, spacing, and radii from `docs/specs/_shared/DESIGN.md` (if absent, bootstrap via `design-md`).
+   - **(2) Holistic Visual Vibe & Numbered Layout Structure:** Describe the atmosphere/density and numbered shell bands (header, nav/step pills, main cards/timeline, footer CTAs) using concrete UI/UX component terms without over-packing micro CSS rules that destabilize layout.
+   - **(3) Concrete Domain Copy & Language:** Provide exact UI labels, step numbering (e.g., `01-04` per MVP scope), and realistic domain data in the target UI language.
+   - **(4) Explicit `DO NOT INCLUDE` Negative Constraints:** Explicitly ban generic AI SaaS cliches (neon gradients, drop-shadow bloat), out-of-scope PRD items (billing/upgrade buttons, Phase 2 search/tracks, extra unapproved steps), placeholder lorem ipsum, and wrong semantic colors.
+4. **UI State Responsibility Split (No JS State Switcher):**
    - **Google Stitch** owns primary screen layouts, realistic domain data representation, and feature-specific **Modals / Empty** states.
    - **Micro-states** (**Loading** skeletons, **Error** banners/retry, and **Validation** feedback) are standardized once in `docs/specs/_shared/DESIGN.md` + `docs/specs/###-feature/spec.md` and verified in production components during Step 4.
-4. Audit generated screens against [Visual Contract Checklist](references/visual-contract-checklist.md).
-5. **Zero Production Source Changes:** Do **NOT** modify production frontend or backend source files during Step 2.
+5. Audit generated screens against [Visual Contract Checklist](references/visual-contract-checklist.md).
+6. **Zero Production Source Changes:** Do **NOT** modify production frontend or backend source files during Step 2.
 
 ### Step 4: Iterate Until Gate 2 Visual Approval
 1. Present the Stitch project/screen links or identifiers to the Human for direct inspection inside **Google Stitch**.
@@ -59,8 +73,11 @@ Before generating or updating screens in Stitch, print a concise **3–5 line Re
 
 ### Step 5: Sync `DESIGN.md` & Record Stitch IDs in `spec.md`
 Once the Human grants Gate 2 Visual Approval:
-1. Synchronize any new or updated design tokens, color roles, typography, or reusable component patterns into `docs/specs/_shared/DESIGN.md`.
-2. Update the YAML frontmatter of `docs/specs/###-feature/spec.md` in place with:
+1. **Pre-Sync Scope & Drift Audit:** Extract `theme.designMd` verbatim from `list_design_systems(projectId)` (use Node.js if the JSON payload is truncated; never invent hex codes, fonts, or spacing) and compare it plus `list_screens` titles against `docs/PRD.md` and `docs/specs/###-feature/spec.md`:
+   - Catch any step-numbering drift (e.g., MVP `01-04`), out-of-scope widgets, or shell vs. modal mismatches (e.g., `AuthModal` reusing `AuthShell`) before closing Step 2.
+2. **Canonical Path Sync:** Write ONLY to `docs/specs/_shared/DESIGN.md` (never leave a duplicate `./DESIGN.md` at repo root, and deprecate any stale `docs/specs/_shared/design-tokens.md`). Keep all prose 100% English (quoting concrete UI labels only inside quotes).
+3. **Two-Way Stitch `DESIGN_V2` Parity Note:** If repo `docs/specs/_shared/DESIGN.md` required MVP-alignment edits, attempt `update_design_system`; if Stitch `DESIGN_V2` MCP rejects `assets/canvas_node_*` (`invalid argument`), provide a 1-shot copy-paste prompt for the Human to update the Design System text in Stitch Web without altering screens, then verify parity via `list_design_systems`.
+4. Update the YAML frontmatter of `docs/specs/###-feature/spec.md` in place with:
    - `stitch_project_id`: `"projects/<id>"`
    - `stitch_screen_ids`: `["<screen-id>", ...]`
 

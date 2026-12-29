@@ -34,7 +34,8 @@ All durable project knowledge MUST live inside the Git repository. Artifacts are
 │   │   └── 0000-template.md               # Template for superseding draft ADRs
 │   ├── specs/                             # LIVING FEATURE TRUTH (1 feature = 1 fixed ### folder)
 │   │   ├── _shared/
-│   │   │   └── DESIGN.md                  # Shared Design System Contract (tokens, layouts, micro-states)
+│   │   │   ├── DESIGN.md                  # Shared Design System Contract (tokens, layouts, micro-states)
+│   │   │   └── db-design.md               # Living Phase DB Schema (Multi-Spec / Phase Freeze, optional)
 │   │   ├── 001-auth/
 │   │   │   └── spec.md                    # Current production behavior, rules & Stitch screen IDs
 │   │   └── 002-product/
@@ -125,7 +126,7 @@ Every full-stack feature moves sequentially through **6 steps** split into two d
 | :--- | :--- | :--- | :--- | :--- |
 | **Design** | **1. Feature Spec** | PM & BA | `Draft → Review → Feedback → Lock` | `docs/specs/###-feature/spec.md` |
 | **Design** | **2. UI Design via Stitch MCP** | Designer | `Draft → Review → Feedback → Lock` | Approved Stitch Screens + `docs/specs/_shared/DESIGN.md` + `stitch_project_id` / `stitch_screen_ids` in `spec.md` |
-| **Engineering** | **3. API Contract & DB Freeze** | Architect | `Draft → Review → Feedback → Freeze` | `contracts/openapi.yaml`, `.work/<task>/db-design.md`, Generated Types & Mocks |
+| **Engineering** | **3. API Contract & DB Freeze** | Architect | `Draft → Review → Feedback → Freeze` | `contracts/openapi.yaml`, `docs/specs/_shared/db-design.md` (Phase Freeze) or `.work/<task>/db-design.md` (Single-Feature), Generated Types & Mocks |
 | **Engineering** | **4. Frontend + Mock Data** | FE Dev | `Plan Tasks → Approve → Execute` | `docs/plans/YYYYMMDD-HHMM-<feature>.md` + ReactJS UI & Component Tests |
 | **Engineering** | **5. Backend + DB Migration** | BE Dev | `Plan Tasks → Approve → Execute` | DB Migrations (Test DB), BE Layers, AuthZ/Logs, Unit/Integration/Serialization Tests |
 | **Engineering** | **6. Integration, E2E & Sync** | Integrate & QA | `Checklist Plan → Approve → Execute` | Live FE-BE-DB wiring, Browser E2E proof, Audit pass, `docs/log/` + Checkpoint Tag |
@@ -172,14 +173,16 @@ Every full-stack feature moves sequentially through **6 steps** split into two d
 
 ### Step 3: API Contract & Database Schema Freeze (Architect)
 * **Goal:** Derive the single authoritative API contract and database design directly from the approved Visual Contract (true Consumer-First), then freeze both and auto-generate types and mocks.
-* **Mechanism:** `Draft → Review → Feedback → Freeze` (no task plan needed).
-* **Inputs:** Locked `spec.md` (including `stitch_project_id` and `stitch_screen_ids`), Approved Stitch Screens (read via Stitch MCP), `docs/specs/_shared/DESIGN.md`, existing `contracts/openapi.yaml`, `docs/architecture.md`, `docs/decisions/INDEX.md`.
+* **Mechanism:** `Draft → Review → Feedback → Freeze` (no task plan needed). Supports two modes:
+  * **Single-Feature Mode:** Covers one locked `spec.md` and outputs `.work/<task>/db-design.md`.
+  * **Multi-Spec / Phase Freeze Mode:** When Track A has locked a cohesive group of related `spec.md` files and their approved Stitch deck, freezes the shared API surface and consolidated database schema once into `docs/specs/_shared/db-design.md` (Living Truth in Git) before rolling Step 4–6 execution per feature.
+* **Inputs:** Locked `spec.md` (one or multiple for Phase Freeze, including `stitch_project_id` and `stitch_screen_ids`), Approved Stitch Screens (read via Stitch MCP), `docs/specs/_shared/DESIGN.md`, existing `contracts/openapi.yaml`, `docs/architecture.md`, `docs/decisions/INDEX.md`.
 * **Actions:**
-  1. **API Contract (`contracts/openapi.yaml`):** Define or update endpoints, request/response shapes, required vs. optional fields, nullability, enums, pagination, error schemas, and `security` (AuthN/AuthZ) requirements matching every data need observed in the approved Stitch Screens and `spec.md`.
-  2. **Database Design (`.work/<task>/db-design.md`):** Specify new/modified tables, columns, types, foreign keys, indexes, constraints, backfill defaults for existing rows, and migration safety strategy (Two-Step Migration for destructive changes).
+  1. **Cross-Screen Domain Consolidation & API Contract (`contracts/openapi.yaml`):** Inspect all in-scope `spec.md` files and approved Stitch Screens to merge shared read endpoints and domain payloads, then define endpoints, request/response shapes, required vs. optional fields, nullability, enums, pagination, error schemas, and `security` (AuthN/AuthZ) requirements.
+  2. **Database Design (`docs/specs/_shared/db-design.md` or `.work/<task>/db-design.md`):** Specify consolidated tables, columns, types, foreign keys, indexes, constraints, `Owner Feature / Migration Wave`, backfill defaults for existing rows, migration safety strategy (Two-Step Migration for destructive changes), and a mandatory **3-Way Traceability Matrix (`Screen / UI Element -> API Field -> DB Table.Column`)**.
   3. **ADR Check:** If the change introduces a Breaking Change (`[BS-2]`) or conflicts with an accepted ADR, draft a superseding ADR in `docs/decisions/` and halt until approved.
   4. **Validate & Generate:** Run official schema linter/validator + `$ref` allowlist check -> execute pinned codegen tooling (least privilege, no network/secret access) to regenerate **FE Types, API Client, and Mock Fixtures** (plus BE Boundary DTOs if configured).
-* **Human Gate 3 (Contract & DB Freeze):** Agent presents `[BS-4]` evidence (linter exit 0, generated file diff, zero duplicate hand-written DTOs) alongside the DB design. Once approved by Human, `contracts/openapi.yaml` and the DB schema enter **FROZEN** status.
+* **Human Gate 3 (Contract & DB Freeze):** Agent presents `[BS-4]` evidence (linter exit 0, generated file diff, zero duplicate hand-written DTOs, and the 3-Way Traceability Matrix) alongside the DB design. Once approved by Human, `contracts/openapi.yaml` and the DB schema enter **FROZEN** status.
 
 ---
 
@@ -206,7 +209,7 @@ Every full-stack feature moves sequentially through **6 steps** split into two d
 * **Actions:**
   1. **Plan Tasks:** Append Step 5 tasks to `docs/plans/YYYYMMDD-HHMM-<feature>.md` (or create a dedicated timestamped BE plan if executed in a separate session) detailing migrations, entities, application handlers, API boundary mapping, security checks, and tests. **Hard Stop for Human Plan Approval.**
   2. **Execute Plan:**
-     * **Database:** Create entities/configurations and migration scripts. Apply and test migrations **exclusively on an isolated local/test database** (NEVER staging or production). Prepare deterministic test seed data.
+     * **Database:** Create entities/configurations and migration scripts. Under **Multi-Spec / Phase Freeze**, the first feature's BE wave may create one unified core migration for the Phase's shared tables (per `Migration Wave` in `docs/specs/_shared/db-design.md`), while strictly limiting Controllers, Handlers, Validators, and Tests to the active feature's scope. Apply and test migrations **exclusively on an isolated local/test database** (NEVER staging or production). Prepare deterministic test seed data.
      * **Backend Layers:** Implement Domain, Application, Infrastructure, and API Boundary layers. Keep internal Domain/Application entities decoupled from generated API types while guaranteeing exact contract compliance at the API Boundary. **MUST NOT** allow code-first Swagger/OpenAPI tools to overwrite `contracts/openapi.yaml`.
      * **Feature Security & Observability:** Enforce AuthN/AuthZ and resource ownership checks (preventing IDOR), validate inputs at the boundary, return exact contract error shapes, and emit structured logs for key business transitions and error branches (never log secrets or PII).
      * **Testing:** Run build, Unit Tests, Integration Tests (against isolated test DB), and **Runtime Contract Serialization Tests** proving real serialized HTTP responses conform 100% to `contracts/openapi.yaml`.
@@ -229,7 +232,7 @@ Every full-stack feature moves sequentially through **6 steps** split into two d
      * Run all deterministic checks in `harness/checks.tsv` (`tests-not-weakened`, `[BS-1]` inline-lint scan, secret scan, protected-file check, `skills-ref validate`, `$ref` allowlist).
      * Verify feature security checklist on diff: AuthZ on every new endpoint, XSS/SQLi protection, no unintended internal DB fields leaked in responses.
   5. **Synchronize Living Docs, Audit Trail & Checkpoint:**
-     * Confirm `docs/specs/###-feature/spec.md` (including `stitch_project_id` / `stitch_screen_ids`) and `docs/specs/_shared/DESIGN.md` match final delivered behavior.
+     * Confirm `docs/specs/###-feature/spec.md` (including `stitch_project_id` / `stitch_screen_ids`), `docs/specs/_shared/DESIGN.md`, and `docs/specs/_shared/db-design.md` (when present) match final delivered behavior.
      * Update `docs/decisions/INDEX.md` if any new ADR was approved.
      * Create change log entry at `docs/log/YYYYMMDD-<feature>-<slug>.md`.
      * Stamp the final Git Commit Hash / Tag into `docs/plans/YYYYMMDD-HHMM-<feature>.md` as a rollback Checkpoint.
