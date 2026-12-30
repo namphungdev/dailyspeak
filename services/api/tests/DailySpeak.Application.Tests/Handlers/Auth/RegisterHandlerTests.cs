@@ -1,87 +1,75 @@
 using DailySpeak.Application.Commands.Auth;
-using DailySpeak.Application.DTOs.Response.Auth;
 using DailySpeak.Application.Handlers.Auth;
 using DailySpeak.Domain.Auth.interfaces;
 using DailySpeak.Domain.Entities;
 using DailySpeak.Domain.Exceptions;
 using DailySpeak.Domain.Interfaces.Repository;
 using DailySpeak.Domain.Interfaces.Services;
+using Microsoft.Extensions.Logging;
 using Moq;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace DailySpeak.Application.Tests.Handlers.Auth
+namespace DailySpeak.Application.Tests.Handlers.Auth;
+
+public class RegisterHandlerTests
 {
-    public class RegisterHandlerTests
+    private readonly Mock<IUserService> _userServiceMock = new();
+    private readonly Mock<IJwtTokenGenerator> _jwtMock = new();
+    private readonly Mock<IRefreshTokenRepository> _refreshRepoMock = new();
+    private readonly Mock<ILogger<RegisterHandler>> _loggerMock = new();
+    private readonly RegisterHandler _handler;
+
+    public RegisterHandlerTests()
     {
-        private readonly Mock<IUserService> _userServiceMock;
-        private readonly RegisterHandler _handler;
+        _handler = new RegisterHandler(
+            _userServiceMock.Object,
+            _jwtMock.Object,
+            _refreshRepoMock.Object,
+            _loggerMock.Object);
+    }
 
-        public RegisterHandlerTests()
-        {
-            _userServiceMock = new Mock<IUserService>();
-            _handler = new RegisterHandler(_userServiceMock.Object);
-        }
+    [Fact]
+    public async Task Handle_ShouldCreateUserAndIssueSession_WhenEmailIsUnique()
+    {
+        var command = new RegisterCommand("NewUser@Example.com", "Password123!", "Password123!");
+        var expiresAt = DateTime.UtcNow.AddHours(1);
 
-        [Fact]
-        public async Task Handle_ShouldReturnSuccessMessage_WhenUserIsCreated()
-        {
-            // Arrange
-            RegisterCommand command = new RegisterCommand
-            {
-                Username = "testuser",
-                Password = "testpass"
-            };
+        _userServiceMock
+            .Setup(s => s.GetByEmailAsync("newuser@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
 
-            _userServiceMock.Setup(s => s.AddAsync(It.IsAny<User>()))
-                            .ReturnsAsync(new User { userName = "testuser" });
+        _userServiceMock
+            .Setup(s => s.AddAsync(It.IsAny<User>()))
+            .ReturnsAsync((User u) => u);
 
-            // Act
-            RegisterResponseDto result = await _handler.Handle(command, CancellationToken.None);
+        _jwtMock.Setup(j => j.GenerateAccessToken(It.IsAny<User>()))
+            .Returns(new JwtTokenResult("access-123", expiresAt));
+        _jwtMock.Setup(j => j.GenerateRefreshTokenWithExpiry(It.IsAny<User>()))
+            .Returns(new JwtTokenResult("refresh-456", expiresAt.AddDays(7)));
+        _jwtMock.Setup(j => j.HashToken("refresh-456"))
+            .Returns("hashed-refresh");
 
-            // Assert
-            Assert.Equal("Register Success", result.messages);
-        }
+        var result = await _handler.Handle(command, CancellationToken.None);
 
-        [Fact]
-        public async Task Handle_ShouldReturnFailedMessage_WhenAddAsyncReturnsNull()
-        {
-            // Arrange
-            RegisterCommand command = new RegisterCommand
-            {
-                Username = "testuser",
-                Password = "testpass"
-            };
-            
-            
-            _userServiceMock.Setup(s => s.AddAsync(It.IsAny<User>()))
-                            .ReturnsAsync((User?)null);
+        Assert.Equal("access-123", result.AccessToken);
+        Assert.Equal("refresh-456", result.RefreshToken);
+        Assert.Equal("newuser@example.com", result.User.Email);
+        Assert.Equal("newuser", result.User.DisplayName);
+        Assert.Equal("NE", result.User.Initials);
+        Assert.Equal(UserRole.USER, result.User.Role);
+        Assert.Equal("en", result.User.PreferredTargetLanguageCode);
+        Assert.Equal("vi", result.User.PreferredNativeLanguageCode);
+        _refreshRepoMock.Verify(r => r.AddAsync(It.Is<RefreshToken>(t => t.TokenHash == "hashed-refresh"), It.IsAny<CancellationToken>()), Times.Once);
+    }
 
-            // Act
-            RegisterResponseDto result = await _handler.Handle(command, CancellationToken.None);
+    [Fact]
+    public async Task Handle_ShouldThrow409Conflict_WhenEmailAlreadyExists()
+    {
+        var command = new RegisterCommand("learner@dailyspeak.test", "Password123!", "Password123!");
+        _userServiceMock
+            .Setup(s => s.GetByEmailAsync("learner@dailyspeak.test", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new User { email = "learner@dailyspeak.test" });
 
-            // Assert
-            Assert.Equal("Register Failed", result.messages);
-        }
-
-        [Fact]
-        public async Task Handle_ShouldThrowDomainException_WhenUsernameOrPasswordIsMissing()
-        {
-            // Arrange
-            RegisterCommand command = new RegisterCommand
-            {
-                Username = "",
-                Password = ""
-            };
-
-            // Act & Assert
-            DomainException ex = await Assert.ThrowsAsync<Domain.Exceptions.DomainException>(() =>
-                _handler.Handle(command, CancellationToken.None));
-
-            Assert.Contains("Username and password are required", ex.Message);
-        }
+        var ex = await Assert.ThrowsAsync<DomainException>(() => _handler.Handle(command, CancellationToken.None));
+        Assert.Equal(409, ex.ErrorCode);
     }
 }

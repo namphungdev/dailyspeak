@@ -1,16 +1,8 @@
 using Asp.Versioning;
-using FluentValidation;
-using HealthChecks.UI.Client;
-using MediatR;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
 using DailySpeak.Api.Middlewares;
 using DailySpeak.Application.Behaviors;
 using DailySpeak.Application.Handlers.Auth;
-using DailySpeak.Application.Handlers.Users;
+using DailySpeak.Application.Helpers;
 using DailySpeak.Application.Settings;
 using DailySpeak.Application.Validators.Auth;
 using DailySpeak.Domain.Auth.interfaces;
@@ -21,18 +13,25 @@ using DailySpeak.Domain.Interfaces.Services;
 using DailySpeak.Domain.Services;
 using DailySpeak.Infra.Auth;
 using DailySpeak.Infra.Data;
+using DailySpeak.Infra.Data.Seeding;
 using DailySpeak.Infra.Extensions;
 using DailySpeak.Infra.Repositories;
 using DailySpeak.PersistenceFactory.Factory;
-using System.Reflection;
+using FluentValidation;
+using HealthChecks.UI.Client;
+using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using Newtonsoft.Json.Converters;
+using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
-ConfigurationManager? config = builder.Configuration;
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 builder.Services.AddSwaggerGen(options =>
@@ -44,7 +43,6 @@ builder.Services.AddSwaggerGen(options =>
         Description = "Clean Architecture RESTful API Doc."
     });
 
-    // Add JWT Authentication config
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -65,32 +63,34 @@ builder.Services.AddControllers()
     .AddNewtonsoftJson(options =>
     {
         options.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore;
+        options.SerializerSettings.Converters.Add(new StringEnumConverter());
     });
 builder.Services.AddEndpointsApiExplorer();
 
-// API version
 builder.Services.AddApiVersioning(options =>
 {
     options.DefaultApiVersion = new ApiVersion(1, 0);
     options.AssumeDefaultVersionWhenUnspecified = true;
     options.ReportApiVersions = true;
     options.ApiVersionReader = new HeaderApiVersionReader("api-version");
-    
 }).AddMvc()
-.AddApiExplorer(options => {
+.AddApiExplorer(options =>
+{
     options.GroupNameFormat = "'v'VVV";
     options.SubstituteApiVersionInUrl = true;
     options.DefaultApiVersion = new ApiVersion(1, 0);
     options.AssumeDefaultVersionWhenUnspecified = true;
 });
 
-// Rate limiting
 builder.Services.AddRateLimiter(options =>
 {
     options.OnRejected = async (context, token) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        await context.HttpContext.Response.WriteAsync("Too many requests. Please try again later.", cancellationToken: token);
+        var error = ResponseHelper.Fail<object>(
+            "Too many requests. Please try again later.",
+            StatusCodes.Status429TooManyRequests);
+        await context.HttpContext.Response.WriteAsJsonAsync(error, cancellationToken: token);
     };
 
     options.AddPolicy("PerIpPolicy", context =>
@@ -107,14 +107,18 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.Configure<Jwt>(builder.Configuration.GetSection("Jwt"));
 
-builder.Services.AddMediatR(cfg =>  
+builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(LoginHandler).Assembly);
 });
 
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+builder.Services.AddScoped<ISpeakingHubRepository, SpeakingHubRepository>();
+
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IUserFacade, UserFacade>();
+builder.Services.AddScoped<ISpeakingHubService, SpeakingHubService>();
 
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
@@ -124,10 +128,13 @@ DatabaseFactory.RegisterDatabase(builder.Services, builder.Configuration);
 
 builder.Services.AddInfraServices();
 
+JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        ConfigurationManager config = builder.Configuration;
+        var config = builder.Configuration;
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -136,13 +143,40 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = config["Jwt:Audience"],
             ValidateLifetime = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:AccessKey"]!)),
-            ValidateIssuerSigningKey = true
+            ValidateIssuerSigningKey = true,
+            ClockSkew = TimeSpan.Zero
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                if (!context.Response.HasStarted)
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    var error = ResponseHelper.Fail<object>(
+                        "Authentication required or token invalid.",
+                        StatusCodes.Status401Unauthorized);
+                    await context.Response.WriteAsJsonAsync(error);
+                }
+            },
+            OnForbidden = async context =>
+            {
+                if (!context.Response.HasStarted)
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    var error = ResponseHelper.Fail<object>(
+                        "Access forbidden.",
+                        StatusCodes.Status403Forbidden);
+                    await context.Response.WriteAsJsonAsync(error);
+                }
+            }
         };
     });
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -153,24 +187,35 @@ if (app.Environment.IsDevelopment())
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "Clean Architecture RESTful API");
         c.DefaultModelsExpandDepth(-1);
     });
-
 }
 
 using (IServiceScope scope = app.Services.CreateScope())
 {
-    ApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await dbContext.Database.MigrateAsync();
+
+    var shouldSeedCurriculum = app.Configuration.GetValue<bool>("Database:SeedCurriculum", true);
+    if ((app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing")) && shouldSeedCurriculum)
+    {
+        await CurriculumSeeder.SeedAsync(dbContext);
+    }
+
+    if (app.Environment.IsEnvironment("Testing"))
+    {
+        await TestingFixtureSeeder.SeedAsync(dbContext);
+    }
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseHttpsRedirection();
+}
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
 });
 
-
-// Middleware register
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<MetaFillingMiddleware>();
 
@@ -179,3 +224,5 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 app.Run();
+
+public partial class Program { }

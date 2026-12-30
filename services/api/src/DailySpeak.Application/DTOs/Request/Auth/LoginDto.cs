@@ -1,14 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+namespace DailySpeak.Application.DTOs.Request.Auth;
 
-namespace DailySpeak.Application.DTOs.Request.Auth
+public class LoginDto
 {
-    public class LoginDto
-    {
-        public string username { get; set; } = string.Empty;
-        public string password { get; set; } = string.Empty;
-    }
+    public string Email { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
 }

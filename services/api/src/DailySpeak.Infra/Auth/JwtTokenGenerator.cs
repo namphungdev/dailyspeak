@@ -2,70 +2,79 @@ using DailySpeak.Domain.Auth.interfaces;
 using DailySpeak.Domain.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
-using System;
-using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
-using System.Linq;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Tasks;
 
-namespace DailySpeak.Infra.Auth
+namespace DailySpeak.Infra.Auth;
+
+public class JwtTokenGenerator : IJwtTokenGenerator
 {
-    public class JwtTokenGenerator : IJwtTokenGenerator
+    private readonly IConfiguration _config;
+
+    public JwtTokenGenerator(IConfiguration config)
     {
-        private readonly IConfiguration _config;
-
-        public JwtTokenGenerator(IConfiguration config)
-        {
-            _config = config;
-        }
-
-        public string GenerateToken(User user)
-        {
-            Claim[] claims = new[] { 
-                new Claim(ClaimTypes.NameIdentifier, user.id.ToString()),
-                new Claim(ClaimTypes.Name, user.userName),
-                new Claim("token_type", "access")
-            };
-
-            SymmetricSecurityKey key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:AccessKey"]!));
-            SigningCredentials creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-            DateTime expires = DateTime.Now.AddHours(1);
-
-            JwtSecurityToken token = new JwtSecurityToken(
-                issuer: _config["Jwt:Issuer"],
-                audience: _config["Jwt:Audience"],
-                claims: claims,
-                expires: expires,
-                signingCredentials: creds
-            );
-
-
-            return new JwtSecurityTokenHandler().WriteToken(token);
-        }
-
-        public string GenerateRefreshToken(User user) {
-            Claim[] claims = new[] {
-                new Claim(ClaimTypes.NameIdentifier, user.id.ToString()),
-                new Claim(ClaimTypes.Name, user.userName),
-                new Claim("token_type", "refresh")
-            };
-
-            SymmetricSecurityKey key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:RefreshKey"]!));
-            SigningCredentials creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-            DateTime expires = DateTime.Now.AddDays(7);
-
-            JwtSecurityToken token = new JwtSecurityToken(
-                issuer: _config["Jwt:Issuer"],
-                audience: _config["Jwt:Audience"],
-                claims: claims,
-                expires: expires,
-                signingCredentials: creds
-            );
-
-
-            return new JwtSecurityTokenHandler().WriteToken(token);
-        }
+        _config = config;
     }
+
+    public JwtTokenResult GenerateAccessToken(User user)
+    {
+        var expiresAtUtc = DateTime.UtcNow.AddHours(1);
+        var claims = new[]
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.id.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, user.id.ToString()),
+            new Claim(ClaimTypes.Email, user.email),
+            new Claim(ClaimTypes.Name, user.displayName),
+            new Claim(ClaimTypes.Role, user.role),
+            new Claim("token_type", "access")
+        };
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:AccessKey"]!));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: _config["Jwt:Issuer"],
+            audience: _config["Jwt:Audience"],
+            claims: claims,
+            expires: expiresAtUtc,
+            signingCredentials: creds);
+
+        return new JwtTokenResult(new JwtSecurityTokenHandler().WriteToken(token), expiresAtUtc);
+    }
+
+    public JwtTokenResult GenerateRefreshTokenWithExpiry(User user)
+    {
+        var expiresAtUtc = DateTime.UtcNow.AddDays(7);
+        var claims = new[]
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.id.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, user.id.ToString()),
+            new Claim("token_type", "refresh"),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
+        };
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:RefreshKey"]!));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: _config["Jwt:Issuer"],
+            audience: _config["Jwt:Audience"],
+            claims: claims,
+            expires: expiresAtUtc,
+            signingCredentials: creds);
+
+        return new JwtTokenResult(new JwtSecurityTokenHandler().WriteToken(token), expiresAtUtc);
+    }
+
+    public string HashToken(string rawToken)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawToken));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    public string GenerateToken(User user) => GenerateAccessToken(user).Token;
+
+    public string GenerateRefreshToken(User user) => GenerateRefreshTokenWithExpiry(user).Token;
 }

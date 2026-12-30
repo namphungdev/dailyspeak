@@ -1,84 +1,95 @@
 using DailySpeak.Application.Commands.Auth;
-using DailySpeak.Application.DTOs.Response.Auth;
 using DailySpeak.Application.Handlers.Auth;
 using DailySpeak.Domain.Auth.interfaces;
 using DailySpeak.Domain.Entities;
 using DailySpeak.Domain.Exceptions;
+using DailySpeak.Domain.Interfaces.Repository;
 using DailySpeak.Domain.Interfaces.Services;
 using Microsoft.Extensions.Logging;
 using Moq;
 
-namespace DailySpeak.Application.Tests.Handlers.Auth
+namespace DailySpeak.Application.Tests.Handlers.Auth;
+
+public class LoginHandlerTests
 {
-    public class LoginHandlerTests
+    private readonly Mock<IUserService> _mockUserService = new();
+    private readonly Mock<IJwtTokenGenerator> _mockJwtTokenGenerator = new();
+    private readonly Mock<IRefreshTokenRepository> _mockRefreshRepo = new();
+    private readonly Mock<ILogger<LoginHandler>> _mockLogger = new();
+    private readonly LoginHandler _handler;
+
+    public LoginHandlerTests()
     {
-        private readonly Mock<IUserService> _mockUserService;
-        private readonly Mock<IJwtTokenGenerator> _mockJwtTokenGenerator;
-        private readonly Mock<ILogger<LoginHandler>> _mockLogger;
-        private readonly LoginHandler _handler;
+        _handler = new LoginHandler(
+            _mockUserService.Object,
+            _mockJwtTokenGenerator.Object,
+            _mockRefreshRepo.Object,
+            _mockLogger.Object);
+    }
 
-        public LoginHandlerTests()
+    [Fact]
+    public async Task Handle_ValidCredentials_ReturnsSession()
+    {
+        var command = new LoginCommand("Test@Example.com", "Password123!");
+        var user = new User
         {
-            _mockUserService = new Mock<IUserService>();
-            _mockJwtTokenGenerator = new Mock<IJwtTokenGenerator>();
-            _mockLogger = new Mock<ILogger<LoginHandler>>();
+            id = Guid.NewGuid(),
+            email = "test@example.com",
+            displayName = "test",
+            userName = "test",
+            passwordHash = BCrypt.Net.BCrypt.HashPassword("Password123!"),
+            role = "USER"
+        };
+        var expiresAt = DateTime.UtcNow.AddHours(1);
 
-            _handler = new LoginHandler(
-                _mockUserService.Object,
-                _mockJwtTokenGenerator.Object,
-                _mockLogger.Object
-            );
-        }
+        _mockUserService
+            .Setup(x => x.GetByEmailAsync("test@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _mockJwtTokenGenerator.Setup(x => x.GenerateAccessToken(user))
+            .Returns(new JwtTokenResult("access_token", expiresAt));
+        _mockJwtTokenGenerator.Setup(x => x.GenerateRefreshTokenWithExpiry(user))
+            .Returns(new JwtTokenResult("refresh_token", expiresAt.AddDays(7)));
+        _mockJwtTokenGenerator.Setup(x => x.HashToken("refresh_token"))
+            .Returns("hashed_refresh");
 
-        [Fact]
-        public async Task Handle_ValidCredentials_ReturnsTokens()
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Equal("access_token", result.AccessToken);
+        Assert.Equal("refresh_token", result.RefreshToken);
+        Assert.Equal("test@example.com", result.User.Email);
+        Assert.Equal("TE", result.User.Initials);
+        Assert.Equal(expiresAt, result.ExpiresAtUtc);
+        _mockRefreshRepo.Verify(r => r.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_InvalidPassword_Throws401DomainException()
+    {
+        var command = new LoginCommand("test@example.com", "WrongPass!");
+        var user = new User
         {
-            // Arrange
-            LoginCommand command = new LoginCommand { Username = "testuser", Password = "testpass" };
-            User user = new User { userName = "testuser", passwordHash = BCrypt.Net.BCrypt.HashPassword("testpass") };
+            email = "test@example.com",
+            passwordHash = BCrypt.Net.BCrypt.HashPassword("CorrectPass!")
+        };
 
-            _mockUserService.Setup(x => x.GetByUserNameAsync("testuser"))
-                            .ReturnsAsync(user);
-            _mockJwtTokenGenerator.Setup(x => x.GenerateToken(user))
-                                  .Returns("access_token");
-            _mockJwtTokenGenerator.Setup(x => x.GenerateRefreshToken(user))
-                                  .Returns("refresh_token");
+        _mockUserService
+            .Setup(x => x.GetByEmailAsync("test@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
 
-            // Act
-            LoginResponseDto result = await _handler.Handle(command, CancellationToken.None);
+        var ex = await Assert.ThrowsAsync<DomainException>(() => _handler.Handle(command, CancellationToken.None));
+        Assert.Equal(401, ex.ErrorCode);
+    }
 
-            // Assert
-            Assert.Equal("access_token", result.AccessToken);
-            Assert.Equal("refresh_token", result.RefreshToken);
-        }
+    [Fact]
+    public async Task Handle_UnknownEmail_Throws401DomainException()
+    {
+        var command = new LoginCommand("missing@example.com", "AnyPass!");
+        _mockUserService
+            .Setup(x => x.GetByEmailAsync("missing@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
 
-        [Fact]
-        public async Task Handle_InvalidPassword_ThrowsUnauthorizedAccessException()
-        {
-            // Arrange
-            LoginCommand command = new LoginCommand { Username = "testuser", Password = "wrongpass" };
-            User user = new User { userName = "testuser", passwordHash = BCrypt.Net.BCrypt.HashPassword("correctpass") };
-
-            _mockUserService.Setup(x => x.GetByUserNameAsync("testuser"))
-                            .ReturnsAsync(user);
-
-            // Act & Assert
-            DomainException exception = await Assert.ThrowsAsync<DomainException>(() => _handler.Handle(command, CancellationToken.None));
-            Assert.Contains("Invalid credentials", exception.Message);
-        }
-
-        [Fact]
-        public async Task Handle_EmptyUsername_ReturnsEmptyResponse()
-        {
-            // Arrange
-            LoginCommand command = new LoginCommand { Username = "", Password = "any" };
-
-            // Act
-            LoginResponseDto result = await _handler.Handle(command, CancellationToken.None);
-
-            // Assert
-            Assert.Empty(result.AccessToken);
-            Assert.Empty(result.RefreshToken);
-        }
+        var ex = await Assert.ThrowsAsync<DomainException>(() => _handler.Handle(command, CancellationToken.None));
+        Assert.Equal(401, ex.ErrorCode);
+        Assert.Equal("Invalid email or password.", ex.Message);
     }
 }

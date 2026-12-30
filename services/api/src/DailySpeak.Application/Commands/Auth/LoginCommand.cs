@@ -1,11 +1,6 @@
 using DailySpeak.Application.DTOs.Response.Auth;
 using MediatR;
 
-namespace DailySpeak.Application.Commands.Auth
-{
-    public class LoginCommand: IRequest<LoginResponseDto>
-    {
-        public string Username { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-    }
-}
+namespace DailySpeak.Application.Commands.Auth;
+
+public record LoginCommand(string Email, string Password) : IRequest<AuthSessionDataDto>;
