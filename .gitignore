@@ -33,6 +33,7 @@ __pycache__/
 !**/appsettings.json
 !**/appsettings.Development.json
 !**/appsettings.example.json
+*.csproj.user
 
 # Frontend build
 apps/web/dist/
