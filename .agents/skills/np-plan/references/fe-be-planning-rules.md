@@ -23,10 +23,10 @@ Apply ONLY the section matching the active `task_type` (`frontend` or `backend`)
 ## B. Backend & Database Planning Rules (`task_type: backend`, `sop_step: step-5`)
 
 1. **Authoritative Inputs:**
-   - Read `services/api/AGENTS.md`, `docs/architecture.md`, `docs/decisions/INDEX.md`, `contracts/openapi.yaml`, and `.work/<###-feature>/db-design.md`.
-   - If `.work/<###-feature>/db-design.md` is missing, **HALT** and ask the Human to confirm or reconstruct the approved DB design before planning migrations.
-2. **Persist Ephemeral DB Design Summary:**
-   - Copy a concise, permanent summary of `.work/<###-feature>/db-design.md` (tables, columns, types/lengths, indexes, constraints, backfill defaults, Two-Step Migration wave status) directly into the plan file so schema intent survives `.work/` cleanup in Step 6.
+   - Read `services/api/AGENTS.md`, `docs/architecture.md`, `docs/decisions/INDEX.md`, `contracts/openapi.yaml`, and `docs/specs/_shared/db-design.md`.
+   - If `docs/specs/_shared/db-design.md` is missing, **HALT** and ask the Human to confirm or reconstruct the approved DB design before planning migrations.
+2. **Summarize Affected DB Design Scope:**
+   - Include a concise summary of the relevant tables, columns, types/lengths, indexes, constraints, backfill defaults, and Two-Step Migration wave status from `docs/specs/_shared/db-design.md` directly in the plan file so the execution plan is self-contained.
 3. **Clean Architecture & Contract Decoupling:**
    - Enforce 6-layer dependency direction verified by `arch-boundaries` (`Shared -> Domain -> Application -> Infra / PersistenceFactory -> Api`).
    - Keep internal Domain Entities and Application Models decoupled from generated/wire API DTOs, with explicit mapping in `DailySpeak.Infra/Mapping/EntityMappingProfile.cs` and manual DI registration (`AddScoped<...>`) in `DailySpeak.Api/Program.cs` for every new repository, domain service, and facade.

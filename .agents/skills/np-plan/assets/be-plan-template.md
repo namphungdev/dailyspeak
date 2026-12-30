@@ -12,7 +12,7 @@ baseline_commit: "<git rev-parse HEAD>"
 
 - **Feature Spec:** `docs/specs/<###-feature>/spec.md`
 - **Canonical API Contract:** `contracts/openapi.yaml`
-- **Frozen DB Design Source:** `.work/<###-feature>/db-design.md`
+- **Frozen DB Design Source:** `docs/specs/_shared/db-design.md`
 - **Architecture & ADR References:** `docs/architecture.md`, `docs/decisions/INDEX.md`
 - **Created:** `YYYY-MM-DD HH:MM`
 - **Rollback Checkpoint (Stamped at Step 6):** `TBD (Git Commit Hash / Tag: checkpoint/<feature>-vX.Y)`
@@ -20,7 +20,7 @@ baseline_commit: "<git rev-parse HEAD>"
 ## 1. Business Summary & Acceptance Gate
 
 - **Summary:** `<2-4 sentences describing backend persistence, CQRS handlers, AuthZ, and runtime contract serialization scope>`
-- **Frozen DB Schema Summary (Persisted From `.work/<###-feature>/db-design.md`):**
+- **Frozen DB Schema Summary (From `docs/specs/_shared/db-design.md`):**
   - **Tables / Columns Added or Modified:** `<Permanent summary of schema changes>`
   - **Indexes / Constraints / Backfill:** `<Key indexes, FKs, unique constraints, and existing-row defaults>`
   - **Two-Step Migration Required?:** `No` | `Yes — Wave 1 Nullable Only (Wave 2 Drop Deferred)`

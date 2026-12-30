@@ -36,7 +36,7 @@ Whenever scope, `task_type`, or an architectural trade-off is ambiguous:
 
 ### Step 0: Preflight & Model Advisory
 1. Verify the active Git branch is a dedicated feature branch (`feat/*`) and **NOT** a protected trunk branch declared in `harness/policy.yaml`.
-2. Verify mandatory locked inputs exist: `docs/specs/<###-feature>/spec.md` and `contracts/openapi.yaml` (plus `stitch_project_id` / `stitch_screen_ids` in `spec.md` and `docs/specs/_shared/DESIGN.md` — or `docs/specs/_shared/design-tokens.md` fallback — for `frontend`, or `docs/specs/_shared/db-design.md` and/or `.work/<###-feature>/db-design.md` for `backend`).
+2. Verify mandatory locked inputs exist: `docs/specs/<###-feature>/spec.md` and `contracts/openapi.yaml` (plus `stitch_project_id` / `stitch_screen_ids` in `spec.md` and `docs/specs/_shared/DESIGN.md` — or `docs/specs/_shared/design-tokens.md` fallback — for `frontend`, or `docs/specs/_shared/db-design.md` for `backend`).
 3. Print the 1-line model advisory at the start of the turn:
    > *Recommended model for `np-plan`: **Neon (High)** selected directly (avoid `Orchestrator` here so plan authoring stays on Neon, then open a **fresh chat** on **Hydrogen** / `Orchestrator` for `np-execute` via `.work/<feature>/CONTEXT.md`).*
 
@@ -51,7 +51,7 @@ Whenever scope, `task_type`, or an architectural trade-off is ambiguous:
 ### Step 2: Scoped Tier 3 Context & Effort Budget
 1. Load `docs/decisions/INDEX.md` and **only** the Tier 3 resources matching `task_type` (never cross-read unrelated stack directories):
    - **`frontend`:** `apps/web/AGENTS.md`, `docs/specs/<###-feature>/spec.md`, `docs/specs/_shared/DESIGN.md` (or `docs/specs/_shared/design-tokens.md` fallback), [Plan Review Contract](references/plan-review-contract.md), [FE & BE Planning Rules](references/fe-be-planning-rules.md), [FE Plan Template](assets/fe-plan-template.md), and [Session Context Template](assets/context-template.md). **HARD PRE-CONDITION:** If `spec.md` defines `stitch_screen_ids`, you MUST invoke Stitch MCP (`get_screen` + `download_file`) for **every** `stitch_screen_id` before authoring Unit Contracts.
-   - **`backend`:** `services/api/AGENTS.md`, `docs/specs/_shared/db-design.md` (if Phase Freeze) and/or `.work/<###-feature>/db-design.md`, [Plan Review Contract](references/plan-review-contract.md), [FE & BE Planning Rules](references/fe-be-planning-rules.md), [BE Plan Template](assets/be-plan-template.md), and [Session Context Template](assets/context-template.md).
+   - **`backend`:** `services/api/AGENTS.md`, `docs/specs/_shared/db-design.md`, [Plan Review Contract](references/plan-review-contract.md), [FE & BE Planning Rules](references/fe-be-planning-rules.md), [BE Plan Template](assets/be-plan-template.md), and [Session Context Template](assets/context-template.md).
 2. Declare an **Effort Budget** before inspecting source files:
    - `small` (1–3 files): at most 6 file reads, at most 3 searches.
    - `medium` (4–10 files): at most 12 file reads, at most 6 searches.
