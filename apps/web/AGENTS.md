@@ -45,3 +45,9 @@ Contract & other commands:
 5. **No barrel files in features:** Import directly from feature files (e.g., `@/features/auth/components/login-form`), not `index.ts`.
 6. **Naming & formatting:** `kebab-case` for files/folders (`eslint-plugin-check-file`), `PascalCase` for React components, `@/` path aliases, LF line endings, and zero inline lint disables (`[BS-1]`).
 7. **UI States & Mock-to-Real Wiring:** Implement all approved states (Populated / Empty / Loading / Error / Validation) using shared `api` client (`VITE_APP_API_URL`) + MSW mock fixtures in Step 4 and live BE endpoints in Step 6.
+
+## 5. Step 4 Dev Preview, Testing & Windows Gotchas
+- **Dev Preview Port & MSW:** `apps/web/.env.development` keeps `VITE_APP_ENABLE_API_MOCKING=false` for Step 6 real-backend runs. For Step 4 UI previews, stop any prior Vite daemon before starting a new one with `VITE_APP_ENABLE_API_MOCKING=true` so the app stays on `http://localhost:3000`.
+- **Feature Test Router & Isolation:** Prefer `MemoryRouter` + `QueryClientProvider` inside `src/features/<feature>/**/__tests__/` instead of `createMemoryRouter` (avoids React Router v7 `AbortSignal` / `undici` `RequestInit` errors in `jsdom` and keeps features decoupled from `src/app/provider`).
+- **Secret Scanner False-Positive Guard:** `harness/checks/secrets-and-paths.mjs` flags literal `password` followed by `=` (including `===`) in diffs; use `Object.is(a, b)` in client validation code.
+- **Formatting Fast-Path:** Run `yarn eslint --fix src --ignore-path .gitignore` before `yarn lint` after batch component edits.

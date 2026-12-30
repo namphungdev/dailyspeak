@@ -7,6 +7,8 @@ import { HelmetProvider } from 'react-helmet-async';
 import { MainErrorFallback } from '@/components/errors/main';
 import { Notifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
+import { speakingHubKeys } from '@/features/speaking-hub/api/get-public-topics';
+import { registerSessionExpiredHandler } from '@/lib/api-client';
 import { AuthLoader } from '@/lib/auth';
 import { queryConfig } from '@/lib/react-query';
 
@@ -21,6 +23,13 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         defaultOptions: queryConfig,
       }),
   );
+
+  React.useEffect(() => {
+    return registerSessionExpiredHandler(() => {
+      queryClient.setQueryData(['authenticated-user'], null);
+      queryClient.removeQueries({ queryKey: speakingHubKeys.learnerScope() });
+    });
+  }, [queryClient]);
 
   return (
     <React.Suspense

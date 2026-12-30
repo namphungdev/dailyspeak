@@ -4,6 +4,21 @@ export const paths = {
     getHref: () => '/',
   },
 
+  speaking: {
+    root: {
+      path: '/speaking',
+      getHref: (topicSlug?: string) =>
+        topicSlug
+          ? `/speaking?topic=${encodeURIComponent(topicSlug)}`
+          : '/speaking',
+    },
+    lesson: {
+      path: '/speaking/topics/:lessonSlug',
+      getHref: (lessonSlug: string) =>
+        `/speaking/topics/${encodeURIComponent(lessonSlug)}`,
+    },
+  },
+
   auth: {
     register: {
       path: '/auth/register',

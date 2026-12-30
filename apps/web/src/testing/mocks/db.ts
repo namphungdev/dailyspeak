@@ -1,16 +1,18 @@
-import { factory, primaryKey } from '@mswjs/data';
+import { factory, nullable, primaryKey } from '@mswjs/data';
 import { nanoid } from 'nanoid';
 
 const models = {
   user: {
     id: primaryKey(nanoid),
-    firstName: String,
-    lastName: String,
     email: String,
-    password: String,
+    displayName: String,
+    initials: String,
+    avatarUrl: nullable(String),
     role: String,
-    bio: String,
-    createdAt: Date.now,
+    preferredTargetLanguageCode: String,
+    preferredNativeLanguageCode: String,
+    createdAtUtc: String,
+    password: String,
   },
 };
 
@@ -75,5 +77,7 @@ export const initializeDb = async () => {
 };
 
 export const resetDb = () => {
-  window.localStorage.clear();
+  if (typeof window !== 'undefined') {
+    window.localStorage.clear();
+  }
 };
