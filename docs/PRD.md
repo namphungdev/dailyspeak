@@ -32,7 +32,7 @@ owner: "Product Owner (Human)"
 - `J1 (Learner): Sign in and open Speaking Hub -> select a preset topic and resume or start a lesson on the vertical roadmap -> enter the lesson workspace with streak and topic progress visible [Maps to: C1 -> C2]`
 - `J2 (Learner): Review lesson scenario, goals, and key EN/VI sentence patterns -> pick a conversation role and listen to model audio -> transition directly into Shadowing [Maps to: C2 -> C3]`
 - `J3 (Learner): Complete turn-by-turn Shadowing (Listen -> Mimic -> Word Match) -> inspect missed words and STT transcript, retry or skip turns -> advance to scripted Role-Play [Maps to: C3 -> C4]`
-- `J4 (Learner): Switch or confirm role in Role-Play -> speak highlighted lines with auto-opened microphone while partner lines play back -> move to Free-Form AI Conversation [Maps to: C4 -> C5]`
+- `J4 (Learner): Switch or confirm role in Role-Play -> speak highlighted lines via guided turn-by-turn recording ("Ghi âm lượt của bạn", Pause, Skip) while partner lines play back -> move to Free-Form AI Conversation [Maps to: C4 -> C5]`
 - `J5 (Learner): Review clarification phrases and select a scenario -> complete an unscripted conversation with the AI tutor -> mark lesson completed, unlock next lesson, and increment daily streak [Maps to: C5 -> C1]`
 
 ## 4. Core Capability Map & MVP Cutline
@@ -42,7 +42,7 @@ owner: "Product Owner (Human)"
 | C1 | Speaking Hub, Topic Roadmap & Streak | `P0` | `Phase 1` | `001-speaking-hub` | `-` | Browse preset Lesson-track topics with CEFR tags, track topic progress and daily streak, and navigate independent per-topic sequential lesson roadmaps (`Completed`, `Current`, `Locked`). |
 | C2 | Lesson Context, Role Setup & Key Patterns | `P0` | `Phase 1` | `002-lesson-context` | `C1` | Present lesson scenario metadata, selectable learner roles, communicative goals, and key `EN -> VI` sentence patterns with TTS playback inside the tabbed lesson shell. |
 | C3 | Turn-by-Turn Shadowing Practice | `P0` | `Phase 1` | `003-shadowing-practice` | `C2` | Guide learners through `Listen -> Mimic -> Word Match` per dialogue turn with browser STT word-match scoring, highlighted missed words, transcript display, retry, and skip. |
-| C4 | Scripted Turn-Based Role-Play | `P0` | `Phase 1` | `004-scripted-roleplay` | `C2` | Run scripted alternating dialogues with on-demand role switching, per-bubble translation and audio replay, and automatic microphone activation on learner turns. |
+| C4 | Scripted Turn-Based Role-Play | `P0` | `Phase 1` | `004-scripted-roleplay` | `C2` | Run scripted alternating dialogues with on-demand role switching, per-bubble translation and audio replay, and guided turn-by-turn recording (`"Ghi âm lượt của bạn"`, Pause, Skip) on learner turns. |
 | C5 | Free-Form AI Conversation & Completion | `P0` | `Phase 1` | `005-ai-conversation` | `C2` | Provide repair/clarification phrases, scenario selection, and unscripted backend-proxied AI tutor conversation that completes the lesson and updates learner progress and streak. |
 | C6 | Lesson Vocabulary Tab & Memory Vault | `P1` | `Phase 2` | `006-vocabulary-vault` | `C2` | Add dedicated Vocabulary tab per lesson plus a cross-lesson review and saved-word vault. |
 | C7 | Quick Lesson Search (`Ctrl+K`) | `P1` | `Phase 2` | `007-lesson-search` | `C1` | Add top-bar command palette search across topics, lessons, and key sentence patterns. |

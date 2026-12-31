@@ -1,10 +1,14 @@
 using DailySpeak.Domain.Entities;
 
-namespace DailySpeak.Domain.Auth.interfaces
+namespace DailySpeak.Domain.Auth.interfaces;
+
+public sealed record JwtTokenResult(string Token, DateTime ExpiresAtUtc);
+
+public interface IJwtTokenGenerator
 {
-    public interface IJwtTokenGenerator
-    {
-        public string GenerateToken(User user);
-        public string GenerateRefreshToken(User user);
-    }
+    JwtTokenResult GenerateAccessToken(User user);
+    JwtTokenResult GenerateRefreshTokenWithExpiry(User user);
+    string HashToken(string rawToken);
+    string GenerateToken(User user);
+    string GenerateRefreshToken(User user);
 }

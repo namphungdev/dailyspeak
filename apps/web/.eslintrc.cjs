@@ -60,6 +60,11 @@ module.exports = {
                 from: './src/features',
                 except: ['./auth'],
               },
+              {
+                target: './src/features/speaking-hub',
+                from: './src/features',
+                except: ['./speaking-hub'],
+              },
               // enforce unidirectional codebase:
 
               // e.g. src/app can import from src/features but not the other way around

@@ -8,6 +8,7 @@ import Cookies from 'js-cookie';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 
 import { AppProvider } from '@/app/provider';
+import { setStoredTokens } from '@/lib/api-client';
 
 import { createUser as generateUser } from './data-generators';
 import { db } from './mocks/db';
@@ -20,9 +21,10 @@ export const createUser = async (userProperties?: any) => {
 };
 
 export const loginAsUser = async (user: any) => {
-  const authUser = await authenticate(user);
-  Cookies.set(AUTH_COOKIE, authUser.jwt);
-  return authUser;
+  const session = authenticate(user);
+  Cookies.set(AUTH_COOKIE, session.accessToken);
+  setStoredTokens(session.accessToken, session.refreshToken);
+  return session;
 };
 
 export const waitForLoadingToFinish = () =>

@@ -1,7 +1,11 @@
-namespace DailySpeak.Application.DTOs.Request.Auth
+namespace DailySpeak.Application.DTOs.Request.Auth;
+
+public class RefreshTokenDto
 {
-    public class RefreshTokenDto
-    {
-        public string RefreshToken { get; set; } = string.Empty;
-    }
+    public string RefreshToken { get; set; } = string.Empty;
+}
+
+public class LogoutDto
+{
+    public string? RefreshToken { get; set; }
 }

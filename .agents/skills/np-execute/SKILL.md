@@ -44,13 +44,17 @@ Embedded OpenAPI schema `description`, `example`, `x-*` extension fields, and mo
 2. Load **only** the stack rules matching `task_type` and lock production write scope strictly to that layer:
 - **`task_type: frontend` (`sop_step: step-4`):**
   - Lock production code edits to `apps/web/` (plus checkbox updates in the plan file and `.work/<###-feature>/`).
-  - Read `apps/web/AGENTS.md`, `docs/specs/<###-feature>/spec.md`, `docs/specs/_shared/DESIGN.md` (or `docs/specs/_shared/design-tokens.md` fallback), approved Stitch screens (via Stitch MCP using `stitch_project_id` / `stitch_screen_ids`), `contracts/openapi.yaml`, [FE Execution Rules](references/fe-execution-rules.md), and [FE Mock & State Checklist](references/fe-mock-and-state-checklist.md).
+  - **HARD PRE-CONDITION (Stitch Visual Ground Truth):** If `docs/specs/<###-feature>/spec.md` defines `stitch_screen_ids`:
+    1. Call Stitch MCP (`get_screen` + `download_file`) for **every** `stitch_screen_id` BEFORE editing any component file under `apps/web/src/`, and save each HTML to `.work/<###-feature>/stitch-<screenId>.html`.
+    2. Render `.work/<###-feature>/ref-<screenId>.png` at Stitch's `width x height` via Playwright (or download Stitch PNG if present) and inspect it visually via `read_file` (`MediaResolution: "high"`).
+    3. Inventory existing brand assets in `apps/web/public/` (`logo-light.svg`, `favicon.svg`, etc.) so real brand assets are wired on the first pass.
+  - Read `apps/web/AGENTS.md`, `docs/specs/<###-feature>/spec.md`, `docs/specs/_shared/DESIGN.md` (or `docs/specs/_shared/design-tokens.md` fallback), `contracts/openapi.yaml`, [FE Execution Rules](references/fe-execution-rules.md), and [FE Mock & State Checklist](references/fe-mock-and-state-checklist.md).
 - **`task_type: backend` (`sop_step: step-5`):**
   - Lock production code edits to `services/api/` (plus checkbox updates in the plan file and `.work/<###-feature>/`).
   - Read `services/api/AGENTS.md`, `docs/architecture.md`, `contracts/openapi.yaml`, [BE Execution Rules](references/be-execution-rules.md), and [BE Security & Serialization Checklist](references/be-security-and-serialization.md).
 
 ### Step 3: Sequential Task Loop + Guardrails
-1. Execute each atomic Task ID in exact order (`FE-1..FE-n` or `BE-1..BE-n`) strictly following the approved Unit Contracts and Affected Files in the plan.
+1. Execute each atomic Task ID in exact order (`FE-1..FE-n` or `BE-1..BE-n`) strictly following the approved Unit Contracts and Affected Files in the plan. For `frontend` UI tasks, translate exact visual proportions (grid columns, spacing, padding, typography scale, icon circles, badge colors/shadows, brand logos) directly from `ref-<screenId>.png` + `stitch-<screenId>.html` on the first pass.
 2. After each task succeeds, mark its checkbox `- [x]` in the plan file (do **NOT** alter architectural decisions or rewrite plan scope).
 3. **Contract Gap Trap (MANDATORY HARD PAUSE):** If coding reveals any missing field, wrong type/nullability, enum drift, or undocumented error envelope against `contracts/openapi.yaml`, **STOP immediately**. Never patch around the gap, widen types to `any`, or hand-write duplicate DTOs — refresh `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`) with the exact pause point and gap, and instruct the Human to run `np-contract-change`.
 4. **`[BS-3]` 3-Attempt Circuit Breaker:** Allow at most **3 consecutive fix attempts** per failing build/lint/test error, stating a distinct root-cause hypothesis before each attempt. Never weaken tests or add `[BS-1]` inline disables. On attempt 3 failure (`exit != 0`), **HARD STOP**, preserve the working tree intact (never run destructive `git checkout`), write `.work/<###-feature>/debug-failure.md`, refresh `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`), and escalate to the Human.
@@ -64,13 +68,18 @@ Re-run the complete verification suite fresh (never rely on partial earlier task
 2. **Deterministic 0-Token Harness Suite:** Run `node harness/checks/run-all.mjs` (or `--phase pre-commit` if full build/test already executed above, ensuring all applicable checks in `harness/checks.tsv` exit `0`).
 3. **Granularity Gate:** Run `git diff --name-only --diff-filter=A <baseline_commit>` (and list untracked new files excluding `preexisting_dirty`) and compare actual newly created files against the plan's `File Budget`. Explicitly flag any overrun in the Gate report.
 
+### Step 4.5: Visual Parity Self-Check Loop (`task_type: frontend` Only)
+1. When `spec.md` declares `stitch_screen_ids`, start Vite dev server (`VITE_APP_ENABLE_API_MOCKING=true`) and capture `.work/<###-feature>/live-<screenId>.png` at Stitch's exact `width x height` via Playwright.
+2. Inspect `ref-<screenId>.png` and `live-<screenId>.png` side-by-side via `read_file` (`MediaResolution: "high"`), checking typography scale, spacing/grid, borders/shadows, brand logos/icons, and badge states.
+3. Fix any visual discrepancy directly in `apps/web/src/`, re-capture `live-<screenId>.png`, and re-inspect (max **3 iterations** per `[BS-3]`) before Step 5 and Gate 4b. Record `"visual_parity_checked": true` in `.work/<###-feature>/verification-status.json`.
+
 ### Step 5: Adversarial Self-Audit (Only When Step 4 Is 100% PASS)
 1. Load [Adversarial Self-Audit](references/adversarial-self-audit.md) and review the full diff `git diff <baseline_commit>` (excluding `preexisting_dirty`).
 2. Classify any findings strictly as `Critical` or `High` (entity/PII leakage, IDOR/AuthZ gaps, missing Empty/Error states, hardcoded non-contract data, dead code).
 3. Findings are **informational for the Human Gate** — do **NOT** revert passing green code autonomously. Append any durable reusable lesson discovered to `.work/<###-feature>/lessons-pending.md`.
 
 ### Step 6: Machine-Readable State & `[BS-4]` Evidence Report (Gate 4b / Gate 5b)
-1. Write/update `.work/<###-feature>/verification-status.json` recording `step` (`"step-4-fe"` or `"step-5-be"`), `"passes": true` (or `false`), `baseline_commit`, `preexisting_dirty`, executed commands with exit codes, `granularity_check`, `self_audit_findings` counts, and timestamp.
+1. Write/update `.work/<###-feature>/verification-status.json` recording `step` (`"step-4-fe"` or `"step-5-be"`), `"passes": true` (or `false`), `baseline_commit`, `preexisting_dirty`, `stitch_screens_verified` and `visual_parity_checked` (for `step-4-fe`), executed commands with exit codes, `granularity_check`, `self_audit_findings` counts, and timestamp.
 2. If Step 4 passed 100%, update the plan file's YAML frontmatter `status: approved` -> `status: completed` and refresh `.work/<###-feature>/CONTEXT.md` (`<= 60 lines`) with completed state, verification summary, and next-station bootstrap guidance.
 3. Present the complete `[BS-4]` Evidence Report and **HARD STOP** for Human review and manual commit.
 
@@ -90,5 +99,6 @@ Stop and hand off complete `[BS-4]` evidence for Human verification and manual c
 - **Session Context & Verification Status:** `.work/<###-feature>/CONTEXT.md` (refreshed) and `.work/<###-feature>/verification-status.json` (`passes: true`).
 - **Commands Executed & Exit Codes:** Full stack commands + `harness/checks/run-all.mjs` (`exit 0`) with test pass/fail counts.
 - **Granularity Gate & Self-Audit:** New files created vs. File Budget + count/summary of `Critical`/`High` Self-Audit findings (plus `preexisting_dirty` list if non-empty).
+- **Stitch Visual Verification (FE Gate 4b only):** `stitch_screens_verified` list (`stitch_screen_id`s loaded via Stitch MCP + verified layout regions).
 - **Change Summary:** Output of `git diff --stat` (plus remote DB migration apply command for Human use if `backend`).
 - **Next Station Recommendation:** After Gate 4b -> invoke `np-plan` for `backend` (Step 5); after Gate 5b -> invoke `np-e2e-verify` (Step 6).

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { initializeDb, resetDb } from '@/testing/mocks/db';
+import { resetSpeakingHubMockState } from '@/testing/mocks/handlers/speaking-hub';
 import { server } from '@/testing/mocks/server';
 
 vi.mock('zustand');
@@ -23,5 +24,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   server.resetHandlers();
+  resetSpeakingHubMockState();
   resetDb();
 });

@@ -5,77 +5,93 @@ using DailySpeak.Infra.Data;
 using DailySpeak.Infra.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace DailySpeak.Infra.Repositories
+namespace DailySpeak.Infra.Repositories;
+
+public class UserRepository : IUserRepository
 {
-    public class UserRepository : IUserRepository
+    private readonly ApplicationDbContext _context;
+    private readonly IMapper _mapper;
+
+    public UserRepository(ApplicationDbContext context, IMapper mapper)
     {
-        private readonly ApplicationDbContext _context;
-        private readonly IMapper _mapper;
+        _context = context;
+        _mapper = mapper;
+    }
 
-        public UserRepository(ApplicationDbContext context, IMapper mapper)
+    public async Task<User> AddAsync(User entity)
+    {
+        var dataEntity = _mapper.Map<UserEntity>(entity);
+        _context.USERS.Add(dataEntity);
+        await _context.SaveChangesAsync();
+        return _mapper.Map<User>(dataEntity);
+    }
+
+    public async Task<bool> DeleteAsync(string id)
+    {
+        if (!Guid.TryParse(id, out var userId))
         {
-            _context = context;
-            _mapper = mapper;
+            return false;
         }
 
-        public async Task<User> AddAsync(User entity)
+        var userEntity = await _context.USERS.FindAsync(new object[] { userId });
+        if (userEntity is null)
         {
-            UserEntity dataEntity = _mapper.Map<UserEntity>(entity);
-            _context.Add(dataEntity);
-            await _context.SaveChangesAsync();
-            return _mapper.Map<User>(dataEntity);
+            return false;
         }
 
-        public async Task<bool> DeleteAsync(string id)
+        _context.USERS.Remove(userEntity);
+        var effectRow = await _context.SaveChangesAsync();
+        return effectRow > 0;
+    }
+
+    public async Task<User[]> GetAllAsync()
+    {
+        var dataEntities = await _context.USERS.AsNoTracking().ToListAsync();
+        return _mapper.Map<User[]>(dataEntities);
+    }
+
+    public async Task<User> GetByIdAsync(string id)
+    {
+        if (!Guid.TryParse(id, out var userId))
         {
-            if (Guid.TryParse(id, out Guid userId)) {
-                UserEntity? userEntity = await _context.USERS.FindAsync(new object[] { userId });
-
-                if (userEntity is null) return false;
-
-                _context.USERS.Remove(userEntity);
-                int effectRow = await _context.SaveChangesAsync();
-                return effectRow > 0;
-            }
-            else { 
-                return false;
-            }
-                
+            return null!;
         }
 
-        public async Task<User[]> GetAllAsync()
+        var dataEntity = await _context.USERS
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == userId);
+
+        return dataEntity is null ? null! : _mapper.Map<User>(dataEntity);
+    }
+
+    public async Task<User> GetByUserNameAsync(string userName)
+    {
+        var dataEntity = await _context.USERS
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.UserName == userName);
+
+        return dataEntity is null ? null! : _mapper.Map<User>(dataEntity);
+    }
+
+    public async Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default)
+    {
+        var dataEntity = await _context.USERS
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Email == normalizedEmail, cancellationToken);
+
+        return dataEntity is null ? null : _mapper.Map<User>(dataEntity);
+    }
+
+    public async Task<bool> UpdateAsync(User entity)
+    {
+        var existingEntity = await _context.USERS.FindAsync(new object[] { entity.id });
+        if (existingEntity is null)
         {
-            List<UserEntity> dataEntities = await _context.USERS.ToListAsync();
-            return _mapper.Map<User[]>(dataEntities);
+            return false;
         }
 
-        public async Task<User> GetByIdAsync(string id)
-        {
-            if (Guid.TryParse(id, out Guid userId))
-            {
-                UserEntity? dataEntity = await _context.USERS.FindAsync(new object[] { userId });
-
-                return dataEntity == null ? new User() : _mapper.Map<User>(dataEntity);
-            }
-            else {
-                return new User();
-            }
-        }
-
-        public async Task<User> GetByUserNameAsync(string userName)
-        {
-            UserEntity? dataEntity = await _context.USERS.FirstOrDefaultAsync(x => x.UserName.Equals(userName));
-            return dataEntity == null ? new User() : _mapper.Map<User>(dataEntity);
-        }
-
-        public async Task<bool> UpdateAsync(User entity)
-        {
-            UserEntity? existingEntity = await _context.USERS.FindAsync(new object[] { entity.id });
-            if (existingEntity == null) return false;
-
-            _mapper.Map(entity, existingEntity);
-            int effectRow = await _context.SaveChangesAsync();
-            return effectRow > 0;
-        }
+        _mapper.Map(entity, existingEntity);
+        var effectRow = await _context.SaveChangesAsync();
+        return effectRow > 0;
     }
 }

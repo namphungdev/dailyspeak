@@ -1,10 +1,11 @@
 import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { Navigate, createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { paths } from '@/config/paths';
 import { ProtectedRoute } from '@/lib/auth';
+import { Authorization, ROLES } from '@/lib/authorization';
 
 import {
   default as AppRoot,
@@ -25,7 +26,18 @@ export const createAppRouter = (queryClient: QueryClient) =>
   createBrowserRouter([
     {
       path: paths.home.path,
-      lazy: () => import('./routes/landing').then(convert(queryClient)),
+      element: <Navigate to={paths.speaking.root.getHref()} replace />,
+    },
+    {
+      path: paths.speaking.root.path,
+      lazy: () => import('./routes/speaking/hub').then(convert(queryClient)),
+    },
+    {
+      path: paths.speaking.lesson.path,
+      lazy: () =>
+        import('./routes/speaking/lesson-placeholder').then(
+          convert(queryClient),
+        ),
     },
     {
       path: paths.auth.register.path,
@@ -39,7 +51,14 @@ export const createAppRouter = (queryClient: QueryClient) =>
       path: paths.app.root.path,
       element: (
         <ProtectedRoute>
-          <AppRoot />
+          <Authorization
+            allowedRoles={[ROLES.ADMIN]}
+            forbiddenFallback={
+              <Navigate to={paths.speaking.root.getHref()} replace />
+            }
+          >
+            <AppRoot />
+          </Authorization>
         </ProtectedRoute>
       ),
       ErrorBoundary: AppRootErrorBoundary,

@@ -2,79 +2,124 @@ import Cookies from 'js-cookie';
 import { HttpResponse, http } from 'msw';
 
 import { env } from '@/config/env';
+import type { components } from '@/types/openapi.generated';
 
 import { db, persistDb } from '../db';
 import {
-  authenticate,
-  hash,
-  requireAuth,
   AUTH_COOKIE,
+  authenticate,
+  buildSessionForUser,
+  decode,
+  deriveDisplayNameAndInitials,
+  hash,
   networkDelay,
+  requireAuth,
 } from '../utils';
 
-type RegisterBody = {
-  firstName: string;
-  lastName: string;
-  email: string;
-  password: string;
-};
-
-type LoginBody = {
-  email: string;
-  password: string;
-};
+type RegisterBaseRequest = components['schemas']['RegisterBaseRequest'];
+type LoginBaseRequest = components['schemas']['LoginBaseRequest'];
+type RefreshTokenBaseRequest = components['schemas']['RefreshTokenBaseRequest'];
+type AuthSessionResponse = components['schemas']['AuthSessionResponse'];
+type AuthUserResponse = components['schemas']['AuthUserResponse'];
+type EmptySuccessResponse = components['schemas']['EmptySuccessResponse'];
+type BaseErrorResponse = components['schemas']['BaseErrorResponse'];
 
 export const authHandlers = [
   http.post(`${env.API_URL}/auth/register`, async ({ request }) => {
     await networkDelay();
     try {
-      const userObject = (await request.json()) as RegisterBody;
+      const body = (await request.json()) as RegisterBaseRequest;
+      const payload = body?.payload;
+
+      if (
+        !payload?.email ||
+        !payload?.password ||
+        payload.password.length < 8
+      ) {
+        const errorBody: BaseErrorResponse = {
+          code: 400,
+          data: null,
+          error: 'Dữ liệu đăng ký không hợp lệ',
+        };
+        return HttpResponse.json(errorBody, { status: 400 });
+      }
+
+      if (payload.password !== payload.confirmPassword) {
+        const errorBody: BaseErrorResponse = {
+          code: 400,
+          data: null,
+          error: 'Mật khẩu xác nhận không khớp',
+          details: [
+            {
+              field: 'confirmPassword',
+              message: 'Mật khẩu xác nhận không khớp',
+            },
+          ],
+        };
+        return HttpResponse.json(errorBody, { status: 400 });
+      }
 
       const existingUser = db.user.findFirst({
         where: {
           email: {
-            equals: userObject.email,
+            equals: payload.email,
           },
         },
       });
 
       if (existingUser) {
-        return HttpResponse.json(
-          { code: 400, data: null, error: 'The user already exists' },
-          { status: 400 },
-        );
+        const errorBody: BaseErrorResponse = {
+          code: 409,
+          data: null,
+          error: 'Email này đã được đăng ký',
+        };
+        return HttpResponse.json(errorBody, { status: 409 });
       }
 
+      const { displayName, initials } = deriveDisplayNameAndInitials(
+        payload.email,
+      );
+
       db.user.create({
-        ...userObject,
-        role: 'ADMIN',
-        password: hash(userObject.password),
+        email: payload.email,
+        displayName,
+        initials,
+        avatarUrl: null,
+        role: 'USER',
+        preferredTargetLanguageCode: 'en',
+        preferredNativeLanguageCode: 'vi',
+        createdAtUtc: new Date().toISOString(),
+        password: hash(payload.password),
       });
 
       await persistDb('user');
 
-      const result = authenticate({
-        email: userObject.email,
-        password: userObject.password,
+      const session = authenticate({
+        email: payload.email,
+        password: payload.password,
       });
 
-      // todo: remove once tests in Github Actions are fixed
-      Cookies.set(AUTH_COOKIE, result.jwt, { path: '/' });
+      Cookies.set(AUTH_COOKIE, session.accessToken, { path: '/' });
 
-      return HttpResponse.json(
-        { code: 200, data: result, error: null },
-        {
-          headers: {
-            // with a real API servier, the token cookie should also be Secure and HttpOnly
-            'Set-Cookie': `${AUTH_COOKIE}=${result.jwt}; Path=/;`,
-          },
+      const responseBody: AuthSessionResponse = {
+        code: 201,
+        data: session,
+        error: null,
+      };
+
+      return HttpResponse.json(responseBody, {
+        status: 201,
+        headers: {
+          'Set-Cookie': `${AUTH_COOKIE}=${session.accessToken}; Path=/;`,
         },
-      );
+      });
     } catch (error: any) {
-      return HttpResponse.json(
-        { code: 500, data: null, error: error?.message || 'Server Error' },
-        { status: 500 },
-      );
+      const errorBody: BaseErrorResponse = {
+        code: 500,
+        data: null,
+        error: error?.message || 'Lỗi hệ thống',
+      };
+      return HttpResponse.json(errorBody, { status: 500 });
     }
   }),
 
@@ -82,25 +127,80 @@ export const authHandlers = [
     await networkDelay();
 
     try {
-      const credentials = (await request.json()) as LoginBody;
-      const result = authenticate(credentials);
+      const body = (await request.json()) as LoginBaseRequest;
+      const session = authenticate({
+        email: body.payload.email,
+        password: body.payload.password,
+      });
 
-      // todo: remove once tests in Github Actions are fixed
-      Cookies.set(AUTH_COOKIE, result.jwt, { path: '/' });
+      Cookies.set(AUTH_COOKIE, session.accessToken, { path: '/' });
 
-      return HttpResponse.json(
-        { code: 200, data: result, error: null },
-        {
-          headers: {
-            // with a real API servier, the token cookie should also be Secure and HttpOnly
-            'Set-Cookie': `${AUTH_COOKIE}=${result.jwt}; Path=/;`,
-          },
+      const responseBody: AuthSessionResponse = {
+        code: 200,
+        data: session,
+        error: null,
+      };
+
+      return HttpResponse.json(responseBody, {
+        status: 200,
+        headers: {
+          'Set-Cookie': `${AUTH_COOKIE}=${session.accessToken}; Path=/;`,
         },
-      );
+      });
     } catch (error: any) {
+      const errorBody: BaseErrorResponse = {
+        code: 401,
+        data: null,
+        error: error?.message || 'Email hoặc mật khẩu không đúng',
+      };
+      return HttpResponse.json(errorBody, { status: 401 });
+    }
+  }),
+
+  http.post(`${env.API_URL}/auth/refresh`, async ({ request }) => {
+    await networkDelay();
+
+    try {
+      const body = (await request.json()) as RefreshTokenBaseRequest;
+      const token = body?.payload?.refreshToken;
+      if (!token) {
+        return HttpResponse.json(
+          { code: 401, data: null, error: 'Missing refresh token' },
+          { status: 401 },
+        );
+      }
+
+      const decoded = decode(token) as { id?: string; type?: string };
+      if (!decoded?.id || decoded.type !== 'refresh') {
+        return HttpResponse.json(
+          { code: 401, data: null, error: 'Invalid refresh token' },
+          { status: 401 },
+        );
+      }
+
+      const user = db.user.findFirst({
+        where: { id: { equals: decoded.id } },
+      });
+      if (!user) {
+        return HttpResponse.json(
+          { code: 401, data: null, error: 'Invalid refresh token' },
+          { status: 401 },
+        );
+      }
+
+      const session = buildSessionForUser(user);
+      Cookies.set(AUTH_COOKIE, session.accessToken, { path: '/' });
+
+      const responseBody: AuthSessionResponse = {
+        code: 200,
+        data: session,
+        error: null,
+      };
+      return HttpResponse.json(responseBody, { status: 200 });
+    } catch {
       return HttpResponse.json(
-        { code: 500, data: null, error: error?.message || 'Server Error' },
-        { status: 500 },
+        { code: 401, data: null, error: 'Invalid refresh token' },
+        { status: 401 },
       );
     }
   }),
@@ -108,30 +208,40 @@ export const authHandlers = [
   http.post(`${env.API_URL}/auth/logout`, async () => {
     await networkDelay();
 
-    // todo: remove once tests in Github Actions are fixed
     Cookies.remove(AUTH_COOKIE);
 
-    return HttpResponse.json(
-      { code: 200, data: { message: 'Logged out' }, error: null },
-      {
-        headers: {
-          'Set-Cookie': `${AUTH_COOKIE}=; Path=/;`,
-        },
+    const responseBody: EmptySuccessResponse = {
+      code: 200,
+      data: null,
+      error: null,
+    };
+
+    return HttpResponse.json(responseBody, {
+      status: 200,
+      headers: {
+        'Set-Cookie': `${AUTH_COOKIE}=; Path=/;`,
       },
-    );
+    });
   }),
 
-  http.get(`${env.API_URL}/auth/me`, async ({ cookies }) => {
+  http.get(`${env.API_URL}/auth/me`, async ({ cookies, request }) => {
     await networkDelay();
 
-    try {
-      const { user } = requireAuth(cookies);
-      return HttpResponse.json({ code: 200, data: user, error: null });
-    } catch (error: any) {
-      return HttpResponse.json(
-        { code: 500, data: null, error: error?.message || 'Server Error' },
-        { status: 500 },
-      );
+    const { user } = requireAuth(cookies, request);
+    if (!user) {
+      const errorBody: BaseErrorResponse = {
+        code: 401,
+        data: null,
+        error: 'Unauthorized',
+      };
+      return HttpResponse.json(errorBody, { status: 401 });
     }
+
+    const responseBody: AuthUserResponse = {
+      code: 200,
+      data: user,
+      error: null,
+    };
+    return HttpResponse.json(responseBody, { status: 200 });
   }),
 ];

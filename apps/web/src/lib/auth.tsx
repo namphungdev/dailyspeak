@@ -2,68 +2,116 @@ import { configureAuth } from 'react-query-auth';
 import { Navigate, useLocation } from 'react-router';
 import { z } from 'zod';
 
-import { env } from '@/config/env';
 import { paths } from '@/config/paths';
-import { AuthResponse, User } from '@/types/api';
+import type { AuthResponse, User } from '@/types/api';
+import type { components } from '@/types/openapi.generated';
 
-import { api } from './api-client';
+import {
+  api,
+  clearStoredTokens,
+  getStoredAccessToken,
+  getStoredRefreshToken,
+  setStoredTokens,
+} from './api-client';
+
+type LoginBaseRequest = components['schemas']['LoginBaseRequest'];
+type RegisterBaseRequest = components['schemas']['RegisterBaseRequest'];
+type LogoutBaseRequest = components['schemas']['LogoutBaseRequest'];
 
 // api call definitions for auth (types, schemas, requests):
 // these are not part of features as this is a module shared across features
 
 const getUser = async (): Promise<User | null> => {
-  if (
-    !env.ENABLE_API_MOCKING &&
-    typeof window !== 'undefined' &&
-    !window.localStorage.getItem('access_token')
-  ) {
+  if (typeof window !== 'undefined' && !getStoredAccessToken()) {
     return null;
   }
 
   try {
-    return await api.get('/auth/me');
+    return await api.get<unknown, User>('/auth/me');
   } catch {
     return null;
   }
 };
 
-const logout = (): Promise<void> => {
-  return api.post('/auth/logout');
+const logout = async (): Promise<void> => {
+  const refreshToken = getStoredRefreshToken();
+  try {
+    const requestBody: LogoutBaseRequest = {
+      payload: {
+        refreshToken: refreshToken ?? null,
+      },
+    };
+    await api.post('/auth/logout', requestBody);
+  } catch {
+    // Always clear local session even if server revocation fails
+  } finally {
+    clearStoredTokens();
+  }
 };
 
 export const loginInputSchema = z.object({
-  email: z.string().min(1, 'Required').email('Invalid email'),
-  password: z.string().min(5, 'Required'),
+  email: z.string().min(1, 'Vui lòng nhập email').email('Email không hợp lệ'),
+  password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
 });
 
 export type LoginInput = z.infer<typeof loginInputSchema>;
-const loginWithEmailAndPassword = (data: LoginInput): Promise<AuthResponse> => {
-  return api.post('/auth/login', data);
+
+const loginWithCredentials = async (
+  data: LoginInput,
+): Promise<AuthResponse> => {
+  const requestBody: LoginBaseRequest = {
+    payload: {
+      email: data.email,
+      password: data.password,
+    },
+  };
+  const session = await api.post<unknown, AuthResponse>(
+    '/auth/login',
+    requestBody,
+  );
+  setStoredTokens(session.accessToken, session.refreshToken);
+  return session;
 };
 
-export const registerInputSchema = z.object({
-  email: z.string().min(1, 'Required').email('Invalid email'),
-  firstName: z.string().min(1, 'Required'),
-  lastName: z.string().min(1, 'Required'),
-  password: z.string().min(5, 'Required'),
-});
+export const registerInputSchema = z
+  .object({
+    email: z.string().min(1, 'Vui lòng nhập email').email('Email không hợp lệ'),
+    password: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự'),
+    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
+  })
+  .refine((values) => Object.is(values.password, values.confirmPassword), {
+    message: 'Mật khẩu xác nhận không khớp',
+    path: ['confirmPassword'],
+  });
 
 export type RegisterInput = z.infer<typeof registerInputSchema>;
 
-const registerWithEmailAndPassword = (
+const registerWithCredentials = async (
   data: RegisterInput,
 ): Promise<AuthResponse> => {
-  return api.post('/auth/register', data);
+  const requestBody: RegisterBaseRequest = {
+    payload: {
+      email: data.email,
+      password: data.password,
+      confirmPassword: data.confirmPassword,
+    },
+  };
+  const session = await api.post<unknown, AuthResponse>(
+    '/auth/register',
+    requestBody,
+  );
+  setStoredTokens(session.accessToken, session.refreshToken);
+  return session;
 };
 
 const authConfig = {
   userFn: getUser,
   loginFn: async (data: LoginInput) => {
-    const response = await loginWithEmailAndPassword(data);
+    const response = await loginWithCredentials(data);
     return response.user;
   },
   registerFn: async (data: RegisterInput) => {
-    const response = await registerWithEmailAndPassword(data);
+    const response = await registerWithCredentials(data);
     return response.user;
   },
   logoutFn: logout,

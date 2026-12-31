@@ -14,9 +14,32 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['Inter var', ...defaultTheme.fontFamily.sans],
+        display: ['"Plus Jakarta Sans"', ...defaultTheme.fontFamily.sans],
+        sans: ['Inter', ...defaultTheme.fontFamily.sans],
+        mono: ['"Spline Sans Mono"', ...defaultTheme.fontFamily.mono],
       },
       colors: {
+        'warm-paper': '#FAF9F6',
+        'surface-workspace': '#F3F4F6',
+        'surface-card': '#FFFFFF',
+        'surface-low': '#F5F4F1',
+        'surface-muted': '#EFEFED',
+        'stone-border': '#E7E5E4',
+        'ink-primary': '#1C1917',
+        'ink-secondary': '#57534E',
+        'ink-muted': '#78716C',
+        'teal-brand': '#0F766E',
+        'teal-tint': '#CCFBF1',
+        'teal-ink': '#115E59',
+        'completed-green': '#15803D',
+        'completed-tint': '#DCFCE7',
+        'completed-ink': '#14532D',
+        'streak-amber': '#D97706',
+        'streak-tint': '#FEF3C7',
+        'streak-ink': '#92400E',
+        'error-red': '#BA1A1A',
+        'error-tint': '#FFDAD6',
+        'error-ink': '#93000A',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
@@ -52,9 +75,14 @@ module.exports = {
         },
       },
       borderRadius: {
+        xl: '20px',
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+      },
+      boxShadow: {
+        'soft-card':
+          '0 6px 24px -6px rgba(15, 23, 42, 0.06), 0 2px 6px -2px rgba(15, 23, 42, 0.04)',
       },
       keyframes: {
         'accordion-down': {
