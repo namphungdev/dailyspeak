@@ -50,7 +50,7 @@ export const TopicSummaryRail = ({
       <aside className="flex flex-col gap-4">
         <article
           data-testid="guest-onboarding-card"
-          className="flex flex-col gap-3 rounded-xl border border-stone-border bg-surface-card p-5"
+          className="flex flex-col gap-3 rounded-xl border border-stone-border bg-surface-card p-4 shadow-soft-card md:p-5"
         >
           <div className="flex items-center gap-2 text-teal-brand">
             <Sparkles className="size-4" aria-hidden="true" />
@@ -89,7 +89,7 @@ export const TopicSummaryRail = ({
 
   return (
     <aside className="flex flex-col gap-4">
-      <article className="flex flex-col gap-3 rounded-xl border border-stone-border bg-surface-card p-5">
+      <article className="flex flex-col gap-3 rounded-xl border border-stone-border bg-surface-card p-4 shadow-soft-card md:p-5">
         <header>
           <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-brand">
             Bài học {completedLessons}/{totalLessons} · {topic.titleNative}
@@ -113,7 +113,7 @@ export const TopicSummaryRail = ({
 
       <article
         data-testid="next-up-card"
-        className="flex items-center justify-between gap-3 rounded-xl border border-stone-border bg-surface-card p-5"
+        className="flex items-center justify-between gap-3 rounded-xl border border-stone-border bg-surface-card p-4 shadow-soft-card md:p-5"
       >
         {isTopicCompleted ? (
           <div className="flex flex-col gap-1.5">

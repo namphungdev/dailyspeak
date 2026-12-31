@@ -1,13 +1,16 @@
 ---
 feature: 003-shadowing-practice
-version: "1.1"
-last_updated: "2026-12-29"
+version: "1.2"
+last_updated: "2026-12-31"
 status: active
 stitch_project_id: "projects/8363484811479868116"
 stitch_screen_ids:
   - "node_4872596681793539985" # "02 Shadowing (Nghe mẫu) — DailySpeak" (Active turn state: Listen)
   - "node_1033016110339727190" # "02 Shadowing (Nhại theo) — DailySpeak" (Active turn state: Mimic / Recording)
   - "node_12730077910022565132" # "02 Shadowing (So Khớp) — DailySpeak" (Active turn state: Word Match)
+  - "node_14382998557410701163" # "02 Shadowing (Nghe mẫu · Mobile) — DailySpeak" (Listen — Mobile)
+  - "node_11317886620601461049" # "02 Shadowing (Nhại theo · Mobile) — DailySpeak" (Mimic — Mobile)
+  - "node_691697684984642215" # "02 Shadowing (So Khớp · Mobile) — DailySpeak" (Word Match — Mobile)
 ---
 
 # Feature Specification: Turn-by-Turn Shadowing Practice (`003-shadowing-practice`)
@@ -105,7 +108,7 @@ stitch_screen_ids:
   - Microphone permission uses the browser's native permission prompt triggered strictly by explicit user click on `Record your turn` (never auto-prompted on tab entry in `003-shadowing-practice`).
 - **Responsive & Hardware Rules:**
   - **Desktop (`>= 1024px`) & Tablet (`768px–1023px`):** Centered single-column turn stack with full inline step indicator and horizontal sticky footer bar.
-  - **Mobile (`< 768px`):** Compact wrapping/scrollable step indicator, full-width turn cards, touch-friendly `>= 44px` mic/replay/skip/continue controls, safe-area sticky footer spacing.
+  - **Mobile (`< 768px`):** Renders inside the Mobile Shell (`node_14382998557410701163`, `node_11317886620601461049`, `node_691697684984642215`) with Sticky Top Header + Sticky 3-tab Bottom Navigation Bar (`"4 Kỹ năng"` Bottom Sheet via `"Kỹ năng"`). Includes `CEFR · Lesson` eyebrow + contextual back header, compact wrapping/scrollable `01`–`04` step pills, 3-step drill pill indicator (`1. Nghe mẫu`, `2. Nhại theo`, `3. So khớp`), full-width turn cards with touch-friendly `>= 44px` mic/replay/skip/continue controls, and bottom control bar (`Lượt X/N`, `Bỏ qua lượt này`, `Tiếp tục`).
   - **Hardware & Accessibility:** Never requests mic permission on page load — only on explicit `Record your turn` click. Live region (`aria-live="polite"`) announces state transitions (`Listening`, `Matched X of Y`, `No speech detected`). Immediately cancels `SpeechSynthesis` and aborts `SpeechRecognition` on tab switch, browser navigation, or component unmount.
 
 ## 5. Business Rules, Edge Cases & ADR Constraints

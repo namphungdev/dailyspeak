@@ -1,13 +1,16 @@
 ---
 feature: 005-ai-conversation
-version: "1.1"
-last_updated: "2026-12-29"
+version: "1.2"
+last_updated: "2026-12-31"
 status: active
 stitch_project_id: "projects/8363484811479868116"
 stitch_screen_ids:
   - "node_845181789678476048" # "04 Trò chuyện — DailySpeak" (Pre-Chat Readiness & Repair Phrases)
   - "node_13463865056044045004" # "04 Trò chuyện (Chọn tình huống) — DailySpeak" (Scenario & Style Selection Modal)
   - "node_2442212647883733809" # "04 Trò chuyện (Trực tiếp) — DailySpeak" (Distraction-Free 2-Column Live Conversation)
+  - "node_16552578782104221288" # "04 Trò chuyện (Mobile) — DailySpeak" (Pre-Chat Readiness — Mobile)
+  - "node_7871250290515035878" # "04 Trò chuyện (Chọn tình huống · Mobile) — DailySpeak" (Scenario Modal — Mobile)
+  - "node_13373687411280058972" # "04 Trò chuyện (Trực tiếp · Mobile) — DailySpeak" (Live Conversation — Mobile)
 ---
 
 # Feature Specification: Free-Form AI Conversation & Lesson Completion (`005-ai-conversation`)
@@ -103,7 +106,7 @@ stitch_screen_ids:
 - **Populated Data:**
   - **Pre-Chat Readiness (`04 Trò chuyện`):** Role pairing pills (`Bạn` / `Luka`), 2-step guide, 4 repair phrase cards with speaker buttons, and `Trò chuyện cùng Luka` CTA.
   - **Scenario Modal:** Centered `rounded-xl` dialog with `Phong cách trò chuyện` segmented toggle (`Có hướng dẫn` / `Tự nhiên`) and 2 clickable scenario cards.
-  - **Live Conversation (2-Column Desktop `>= 1024px`):** Focused header (`arrow_back`, `CEFR · LESSON · SCENARIO`, title, `Turn X/10`, `End`), left rail (`Your Goals`, `Context`, `Useful Patterns`), right live chat area (Luka bubbles with `Listen`/`Translate`, learner bubbles, `Luka is replying...`, `Hint` chip, and voice-preview/keyboard composer).
+  - **Live Conversation (2-Column Desktop `>= 1024px`):** Focused solid `#FFFFFF` session header (`arrow_back`, `CEFR · LESSON · SCENARIO`, title, `Turn X/10`, `"Kết thúc"`), seamless `#F3F4F6` (`surface-workspace`) workspace without a vertical divider border, floating `#FFFFFF` left reference rail (`Your Goals`, `Context`, `Useful Patterns`), and right live chat stage featuring the AI Voice Orb (`112px × 112px`, rendered via CSS/SVG or local static asset) + floating status pill, Luka bubbles with `"Nghe"`/`"Dịch"`, gradient user bubbles with a simple `"Đã gửi"` status pill (no backend pronunciation grading in MVP), `"Luka đang trả lời..."`, and clean voice/keyboard footer (`"Bắt đầu nói"` flanked by `44px` Hint & Keyboard buttons).
   - **Lesson Completed Celebration Banner/Modal:** Composed using `DESIGN.md` `#15803D` completed-state tokens (`#DCFCE7` container, `#14532D` text, primary `Return to Speaking Hub` CTA) when `goalAchieved` or `10/10` completes the lesson (no separate Stitch screen required).
 - **Empty State:**
   - Before the learner sends Turn 1, the chat stream displays Luka's opening scenario greeting and `Turn 0/10` (or `1/10`) with the `Hint` chip ready if the learner needs help starting.
@@ -119,7 +122,7 @@ stitch_screen_ids:
   - Early exit (`End` / `arrow_back` before completion) triggers a confirmation dialog before abandoning the session.
 - **Responsive & Hardware Rules:**
   - **Desktop (`>= 1024px`):** Persistent 2-column split (left reference rail + right live chat stream).
-  - **Tablet (`768px–1023px`) & Mobile (`< 768px`):** Collapses to single-column live chat stream with a collapsible/drawer toggle for `Goals / Context / Useful Patterns` so the composer stays reachable without excessive scrolling.
+  - **Tablet (`768px–1023px`) & Mobile (`< 768px`):** Readiness (`node_16552578782104221288`) and Scenario Selection (`node_7871250290515035878`) render inside the Mobile Shell (`Sticky Top Header` + `Sticky 3-tab Bottom Nav`). Live Conversation (`node_13373687411280058972`) collapses to a single-column live chat stream with a collapsible `"Mục tiêu & Mẫu câu"` accordion bar directly below the session header so `Goals / Context / Useful Patterns` stay accessible without pushing the voice/keyboard composer off-screen.
   - **Hardware & Accessibility:** Mutual exclusion between TTS and STT (`SpeechSynthesis.cancel()` before opening mic); automatic mic/TTS cleanup on exiting Live Conversation or unmount; `aria-live="polite"` for Luka replies and `Hint` reveal.
 
 ## 5. Business Rules, Edge Cases & ADR Constraints

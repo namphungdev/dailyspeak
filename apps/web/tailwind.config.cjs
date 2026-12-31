@@ -20,6 +20,7 @@ module.exports = {
       },
       colors: {
         'warm-paper': '#FAF9F6',
+        'surface-workspace': '#F3F4F6',
         'surface-card': '#FFFFFF',
         'surface-low': '#F5F4F1',
         'surface-muted': '#EFEFED',
@@ -78,6 +79,10 @@ module.exports = {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+      },
+      boxShadow: {
+        'soft-card':
+          '0 6px 24px -6px rgba(15, 23, 42, 0.06), 0 2px 6px -2px rgba(15, 23, 42, 0.04)',
       },
       keyframes: {
         'accordion-down': {

@@ -72,7 +72,7 @@ describe('SpeakingHubView', () => {
     );
     expect(firstTopicCard).toBeInTheDocument();
     expect(firstTopicCard).toHaveTextContent('6 bài');
-    expect(screen.getAllByText('80 bài')).toHaveLength(4);
+    expect(screen.getAllByText('80 bài')).toHaveLength(3);
     expect(screen.queryByText('0/80')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('group', { name: /lọc theo trình độ cefr/i }),
@@ -83,6 +83,9 @@ describe('SpeakingHubView', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /tạo tài khoản/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /quay lại chủ đề/i }),
     ).not.toBeInTheDocument();
 
     const onboardingCard = await screen.findByTestId('guest-onboarding-card');
@@ -120,6 +123,44 @@ describe('SpeakingHubView', () => {
     const roadmapFetchCounts = new Map<string, number>();
 
     server.use(
+      http.get(`${env.API_URL}/speaking/topics`, () =>
+        HttpResponse.json({
+          code: 200,
+          data: [
+            {
+              id: 'topic-daily-greetings',
+              slug: 'daily-greetings',
+              targetLanguageCode: 'en',
+              nativeLanguageCode: 'vi',
+              speechLocale: 'en-US',
+              titleTarget: 'Daily Greetings',
+              titleNative: 'Chào hỏi hằng ngày',
+              descriptionTarget: 'Desc',
+              descriptionNative: 'Mô tả',
+              proficiencyLevel: 'A1',
+              track: 'Lessons',
+              sortOrder: 1,
+              totalLessons: 1,
+            },
+            {
+              id: 'topic-second-topic',
+              slug: 'second-topic',
+              targetLanguageCode: 'en',
+              nativeLanguageCode: 'vi',
+              speechLocale: 'en-US',
+              titleTarget: 'Second Topic',
+              titleNative: 'Chủ đề 2',
+              descriptionTarget: 'Desc',
+              descriptionNative: 'Mô tả',
+              proficiencyLevel: 'A2',
+              track: 'Lessons',
+              sortOrder: 2,
+              totalLessons: 1,
+            },
+          ],
+          error: null,
+        }),
+      ),
       http.get(`${env.API_URL}/speaking/topics/:topicSlug`, ({ params }) => {
         const slug = String(params.topicSlug);
         roadmapFetchCounts.set(slug, (roadmapFetchCounts.get(slug) ?? 0) + 1);
@@ -167,14 +208,14 @@ describe('SpeakingHubView', () => {
     ).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(roadmapFetchCounts.get('coffee-and-dining')).toBe(1);
+      expect(roadmapFetchCounts.get('second-topic')).toBe(1);
     });
 
-    await userEvent.click(screen.getByTestId('topic-card-coffee-and-dining'));
+    await userEvent.click(screen.getByTestId('topic-card-second-topic'));
     expect(
-      await screen.findByTestId('lesson-card-coffee-and-dining-lesson-1'),
+      await screen.findByTestId('lesson-card-second-topic-lesson-1'),
     ).toBeInTheDocument();
-    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('coffee-and-dining');
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('second-topic');
     expect(window.location.search).toBe('');
 
     await userEvent.click(screen.getByTestId('topic-card-daily-greetings'));
@@ -182,13 +223,13 @@ describe('SpeakingHubView', () => {
       await screen.findByTestId('lesson-card-daily-greetings-lesson-1'),
     ).toBeInTheDocument();
     expect(roadmapFetchCounts.get('daily-greetings')).toBe(1);
-    expect(roadmapFetchCounts.get('coffee-and-dining')).toBe(1);
+    expect(roadmapFetchCounts.get('second-topic')).toBe(1);
 
     view.unmount();
-    window.localStorage.setItem(STORAGE_KEY, 'coffee-and-dining');
+    window.localStorage.setItem(STORAGE_KEY, 'second-topic');
     renderSpeakingHub({ isAuthenticated: false });
     expect(
-      await screen.findByTestId('lesson-card-coffee-and-dining-lesson-1'),
+      await screen.findByTestId('lesson-card-second-topic-lesson-1'),
     ).toBeInTheDocument();
   });
 
@@ -220,7 +261,7 @@ describe('SpeakingHubView', () => {
     expect(await screen.findByTestId('topic-progress-ratio')).toHaveTextContent(
       'Đã xong 1/6 bài',
     );
-    expect(screen.getAllByText('0/80')).toHaveLength(4);
+    expect(screen.getAllByText('0/80')).toHaveLength(3);
 
     const lesson1 = screen.getByTestId('lesson-card-morning-greetings');
     const lesson2 = screen.getByTestId('lesson-card-introducing-yourself');

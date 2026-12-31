@@ -1,11 +1,12 @@
 ---
 feature: 002-lesson-context
-version: "1.1"
-last_updated: "2026-12-29"
+version: "1.2"
+last_updated: "2026-12-31"
 status: active
 stitch_project_id: "projects/8363484811479868116"
 stitch_screen_ids:
   - "node_14067637708176049916" # "01 Bối cảnh — DailySpeak" (Lesson Context & Tabbed Workspace Shell)
+  - "node_17058421711725321767" # "01 Bối cảnh (Mobile) — DailySpeak" (Lesson Context — Mobile)
 ---
 
 # Feature Specification: Lesson Context, Role Setup & Key Patterns (`002-lesson-context`)
@@ -103,7 +104,7 @@ stitch_screen_ids:
   - No modal forms are introduced in `002-lesson-context`.
 - **Responsive & Hardware Rules:**
   - **Desktop (`>= 1024px`) & Tablet (`768px–1023px`):** 2-column role selector cards side-by-side; full 4-tab bar with step numbers and labels; dual CTAs side-by-side.
-  - **Mobile (`< 768px`):** Role cards stack vertically (1 column); 4-tab bar stays horizontally scrollable or compact with step numbers (`01`–`04`) and readable active label; bottom CTAs stack cleanly with touch-friendly targets (`>= 44px`).
+  - **Mobile (`< 768px`):** Renders inside the Mobile Shell (`node_17058421711725321767`) with Sticky Top Header + Sticky 3-tab Bottom Navigation Bar (`"4 Kỹ năng"` Bottom Sheet accessible via `"Kỹ năng"`). Shows `CEFR · Lesson` eyebrow (`"A1 · Bài 1"`) + contextual back header, horizontally wrapping/scrollable `01`–`04` step pills, stacked 1-column role cards, numbered goals, key patterns, and stacked/touch-friendly (`>= 44px`) bottom CTAs.
   - **Hardware / Accessibility:** Uses browser `SpeechSynthesis` only (no microphone permission prompt). Full keyboard support (`Tab`, `Enter`, `Space`, arrow keys for role radio group using `role="radiogroup"` / `aria-checked`, `aria-pressed` on TTS playback buttons), and automatic `SpeechSynthesis.cancel()` on unmount or tab change.
 
 ## 5. Business Rules, Edge Cases & ADR Constraints

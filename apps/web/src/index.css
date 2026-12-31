@@ -41,7 +41,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-warm-paper text-ink-primary font-sans antialiased;
+    @apply bg-surface-workspace text-ink-primary font-sans antialiased;
   }
 }
 

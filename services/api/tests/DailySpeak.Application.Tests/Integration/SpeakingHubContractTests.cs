@@ -28,7 +28,7 @@ public class SpeakingHubContractTests
 
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
         var topics = doc.RootElement.GetProperty("data");
-        Assert.Equal(3, topics.GetArrayLength());
+        Assert.Equal(2, topics.GetArrayLength());
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public class SpeakingHubContractTests
 
         using var listDoc = JsonDocument.Parse(await listResp.Content.ReadAsStringAsync());
         var topics = listDoc.RootElement.GetProperty("data");
-        Assert.Equal(3, topics.GetArrayLength());
+        Assert.Equal(2, topics.GetArrayLength());
         Assert.Equal("daily-conversations", topics[0].GetProperty("slug").GetString());
         Assert.Equal("Lessons", topics[0].GetProperty("track").GetString());
         Assert.Equal(6, topics[0].GetProperty("totalLessons").GetInt32());
@@ -92,11 +92,11 @@ public class SpeakingHubContractTests
 
         using var topicsDoc = JsonDocument.Parse(await topicsResp.Content.ReadAsStringAsync());
         var learnerTopics = topicsDoc.RootElement.GetProperty("data");
-        Assert.Equal(3, learnerTopics.GetArrayLength());
+        Assert.Equal(2, learnerTopics.GetArrayLength());
         Assert.Equal(1, learnerTopics[0].GetProperty("completedLessons").GetInt32());
         Assert.Equal("ordering-morning-coffee", learnerTopics[0].GetProperty("currentLessonSlug").GetString());
         Assert.Equal(0, learnerTopics[1].GetProperty("completedLessons").GetInt32());
-        Assert.Equal("hotel-check-in", learnerTopics[1].GetProperty("currentLessonSlug").GetString());
+        Assert.Equal("morning-team-standup", learnerTopics[1].GetProperty("currentLessonSlug").GetString());
 
         // Roadmap for Topic 1
         using var roadmapReq = new HttpRequestMessage(HttpMethod.Get, "/api/speaking/me/topics/daily-conversations/roadmap");

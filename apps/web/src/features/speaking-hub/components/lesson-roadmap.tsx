@@ -140,10 +140,10 @@ export const LessonRoadmap = ({
                 className={cn(
                   'absolute -left-8 top-6 flex size-6 items-center justify-center rounded-full',
                   isCompleted &&
-                    'bg-teal-brand text-white ring-4 ring-warm-paper',
+                    'bg-teal-brand text-white ring-4 ring-surface-workspace',
                   isCurrent && 'bg-teal-brand text-white ring-4 ring-teal-tint',
                   isLocked &&
-                    'border border-stone-border bg-surface-low ring-4 ring-warm-paper',
+                    'border border-stone-border bg-surface-low ring-4 ring-surface-workspace',
                 )}
               >
                 {isCompleted ? (
@@ -161,10 +161,11 @@ export const LessonRoadmap = ({
                   isAuthenticated ? authStatus ?? 'Guest' : 'Guest'
                 }
                 className={cn(
-                  'flex flex-col gap-3 rounded-xl p-5 transition-all',
+                  'flex flex-col gap-3 rounded-xl p-4 transition-all md:p-5',
                   isCurrent &&
-                    'border-2 border-teal-brand bg-surface-card shadow-sm',
-                  isCompleted && 'border border-stone-border bg-surface-card',
+                    'border-2 border-teal-brand bg-surface-card shadow-soft-card',
+                  isCompleted &&
+                    'border border-stone-border bg-surface-card shadow-soft-card',
                   isLocked && 'border border-stone-border bg-surface-low',
                 )}
               >
@@ -292,7 +293,7 @@ export const LessonRoadmap = ({
           <span
             aria-hidden="true"
             className={cn(
-              'absolute -left-8 top-4 flex size-6 items-center justify-center rounded-full border ring-4 ring-warm-paper',
+              'absolute -left-8 top-4 flex size-6 items-center justify-center rounded-full border ring-4 ring-surface-workspace',
               isAuthenticated && isTopicCompleted
                 ? 'border-completed-green bg-completed-green text-white'
                 : 'border-stone-border bg-surface-low',

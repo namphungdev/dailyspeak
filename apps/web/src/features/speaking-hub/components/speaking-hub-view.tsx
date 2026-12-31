@@ -1,4 +1,4 @@
-import { ArrowLeft, LogIn, RotateCw } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import {
@@ -54,7 +54,6 @@ export const SpeakingHubView = ({
   const [selectedTopicSlug, setSelectedTopicSlug] = useState<string | null>(
     () => readStoredTopicSlug(),
   );
-  const [mobileStep, setMobileStep] = useState<'topics' | 'roadmap'>('topics');
 
   const publicTopicsQuery = usePublicTopics({
     enabled: !isAuthenticated,
@@ -113,7 +112,6 @@ export const SpeakingHubView = ({
   const handleSelectTopic = (slug: string) => {
     setSelectedTopicSlug(slug);
     writeStoredTopicSlug(slug);
-    setMobileStep('roadmap');
   };
 
   if (topicsQuery.isError) {
@@ -168,75 +166,44 @@ export const SpeakingHubView = ({
       : false;
 
   return (
-    <div className="mx-auto max-w-[1060px] space-y-6">
-      <div className={mobileStep === 'roadmap' ? 'hidden md:block' : 'block'}>
-        {!isAuthenticated && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-stone-border bg-surface-card p-3.5 md:hidden">
-            <span className="text-xs font-semibold text-ink-primary">
-              Đăng nhập để lưu tiến độ &amp; giữ chuỗi
-            </span>
-            <button
-              type="button"
-              onClick={() => onRequireAuth('login')}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-teal-brand px-3 py-1.5 text-xs font-semibold text-white"
-            >
-              <LogIn className="size-3.5" aria-hidden="true" />
-              <span>Đăng nhập</span>
-            </button>
-          </div>
-        )}
+    <div className="mx-auto max-w-[1060px] space-y-5 md:space-y-6">
+      <TopicSelectorStrip
+        topics={topics}
+        selectedSlug={activeTopicSlug}
+        isAuthenticated={isAuthenticated}
+        isLoading={isInitialLoading}
+        onSelectTopic={handleSelectTopic}
+      />
 
-        <TopicSelectorStrip
-          topics={topics}
-          selectedSlug={activeTopicSlug}
-          isAuthenticated={isAuthenticated}
-          isLoading={isInitialLoading}
-          onSelectTopic={handleSelectTopic}
-        />
-      </div>
-
-      <div className={mobileStep === 'topics' ? 'hidden md:block' : 'block'}>
-        <div className="mb-4 md:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileStep('topics')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-stone-border bg-surface-card px-3.5 py-1.5 text-xs font-semibold text-ink-primary"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            <span>Quay lại chủ đề</span>
-          </button>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <LessonRoadmap
+            topic={activeDetailTopic}
+            lessons={activeLessons}
+            isTopicCompleted={isTopicCompleted}
+            isAuthenticated={isAuthenticated}
+            isLoading={isInitialLoading || isDetailLoading}
+            errorMessage={
+              detailQuery.isError
+                ? 'Không thể tải lộ trình bài học. Vui lòng thử lại.'
+                : null
+            }
+            onRetry={() => detailQuery.refetch()}
+            onRequireAuth={onRequireAuth}
+            onNavigateToLesson={onNavigateToLesson}
+          />
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-8">
-            <LessonRoadmap
-              topic={activeDetailTopic}
-              lessons={activeLessons}
-              isTopicCompleted={isTopicCompleted}
-              isAuthenticated={isAuthenticated}
-              isLoading={isInitialLoading || isDetailLoading}
-              errorMessage={
-                detailQuery.isError
-                  ? 'Không thể tải lộ trình bài học. Vui lòng thử lại.'
-                  : null
-              }
-              onRetry={() => detailQuery.refetch()}
-              onRequireAuth={onRequireAuth}
-              onNavigateToLesson={onNavigateToLesson}
-            />
-          </div>
-
-          <div className="lg:col-span-4">
-            <TopicSummaryRail
-              topic={activeDetailTopic}
-              lessons={activeLessons}
-              isTopicCompleted={isTopicCompleted}
-              isAuthenticated={isAuthenticated}
-              isLoading={isInitialLoading || isDetailLoading}
-              onRequireAuth={onRequireAuth}
-              onNavigateToLesson={onNavigateToLesson}
-            />
-          </div>
+        <div className="lg:col-span-4">
+          <TopicSummaryRail
+            topic={activeDetailTopic}
+            lessons={activeLessons}
+            isTopicCompleted={isTopicCompleted}
+            isAuthenticated={isAuthenticated}
+            isLoading={isInitialLoading || isDetailLoading}
+            onRequireAuth={onRequireAuth}
+            onNavigateToLesson={onNavigateToLesson}
+          />
         </div>
       </div>
     </div>
