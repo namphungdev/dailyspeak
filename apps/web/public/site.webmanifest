@@ -2,7 +2,7 @@
   "name": "DailySpeak",
   "short_name": "DailySpeak",
   "description": "Web app luyện nói tiếng Anh mỗi ngày cùng gia sư AI Luka",
-  "start_url": "/speaking",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#FFFFFF",
