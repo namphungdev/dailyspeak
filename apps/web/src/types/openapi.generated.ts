@@ -213,7 +213,7 @@ export interface paths {
         };
         /**
          * Get learner daily speaking streak
-         * @description Computes consecutive local calendar days with completed lessons using the supplied IANA timezone (fallback UTC).
+         * @description Computes consecutive local calendar days with completed lessons and the 7-day Monday-to-Sunday weekly activity sequence using the supplied IANA timezone (fallback UTC).
          */
         get: operations["getLearnerStreak"];
         put?: never;
@@ -635,6 +635,23 @@ export interface components {
             lessons: components["schemas"]["LearnerRoadmapLesson"][];
             isTopicCompleted: boolean;
         };
+        /** @description Activity status for a single local calendar day within the current Monday-to-Sunday week. */
+        WeeklyStreakDay: {
+            /**
+             * Format: int32
+             * @description ISO-8601 day of week (1 = Monday through 7 = Sunday).
+             */
+            dayOfWeek: number;
+            /**
+             * Format: date
+             * @description Local calendar date in YYYY-MM-DD format evaluated in resolvedTimezone.
+             */
+            localDate: string;
+            /** @description True when localDate matches the learner's current local date in resolvedTimezone. */
+            isToday: boolean;
+            /** @description True when the learner has at least one qualifying lesson completion on this local calendar date. */
+            hasCompleted: boolean;
+        };
         LearnerStreakSummary: {
             /** Format: int32 */
             streakDays: number;
@@ -643,6 +660,8 @@ export interface components {
             resolvedTimezone: string;
             /** Format: date-time */
             lastCompletedAtUtc: string | null;
+            /** @description Ordered 7-day Monday-to-Sunday (ISO 1..7) activity slots for the current local calendar week in resolvedTimezone. */
+            weeklyActivity: components["schemas"]["WeeklyStreakDay"][];
         };
         PublicTopicListResponse: {
             /** Format: int32 */

@@ -17,6 +17,7 @@ type LearnerTopicListResponse =
 type LearnerTopicRoadmapResponse =
   components['schemas']['LearnerTopicRoadmapResponse'];
 type LearnerStreakSummary = components['schemas']['LearnerStreakSummary'];
+type WeeklyStreakDay = components['schemas']['WeeklyStreakDay'];
 type LearnerStreakResponse = components['schemas']['LearnerStreakResponse'];
 type BaseErrorResponse = components['schemas']['BaseErrorResponse'];
 
@@ -153,6 +154,36 @@ function resolveValidTimeZone(rawTimeZone: string | null): string {
   } catch {
     return 'UTC';
   }
+}
+
+export function buildWeeklyActivity(
+  resolvedTimezone: string,
+  completedLocalDates: ReadonlySet<string> = new Set(),
+  now: Date = new Date(),
+): WeeklyStreakDay[] {
+  const localToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: resolvedTimezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+
+  const [year, month, day] = localToday.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  const jsDay = utcDate.getUTCDay(); // 0 (Sun) .. 6 (Sat)
+  const isoOffset = jsDay === 0 ? 6 : jsDay - 1; // 0 (Mon) .. 6 (Sun)
+  const mondayMs = utcDate.getTime() - isoOffset * 86_400_000;
+
+  return Array.from({ length: 7 }, (_, idx) => {
+    const slotDate = new Date(mondayMs + idx * 86_400_000);
+    const localDate = slotDate.toISOString().slice(0, 10);
+    return {
+      dayOfWeek: idx + 1,
+      localDate,
+      isToday: localDate === localToday,
+      hasCompleted: completedLocalDates.has(localDate),
+    };
+  });
 }
 
 function filterTopics(requestUrl: string): SeededTopic[] {
@@ -371,13 +402,20 @@ export const speakingHubHandlers = [
 
       const seededStreak = streakByUser.get(user.id);
       const streak: LearnerStreakSummary = seededStreak
-        ? { ...seededStreak, resolvedTimezone }
+        ? {
+            ...seededStreak,
+            resolvedTimezone,
+            weeklyActivity:
+              seededStreak.weeklyActivity ??
+              buildWeeklyActivity(resolvedTimezone),
+          }
         : {
             streakDays: 0,
             status: 'Zero',
             completedToday: false,
             resolvedTimezone,
             lastCompletedAtUtc: null,
+            weeklyActivity: buildWeeklyActivity(resolvedTimezone),
           };
 
       const body: LearnerStreakResponse = {

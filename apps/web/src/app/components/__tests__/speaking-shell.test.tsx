@@ -14,27 +14,27 @@ import {
 
 import { SpeakingShell } from '../speaking-shell';
 
-function renderSpeakingShell() {
+function renderSpeakingShell(initialPath = '/speaking') {
   const queryClient = new QueryClient({
     defaultOptions: queryConfig,
   });
 
+  const shellElement = (
+    <SpeakingShell>
+      {({ isAuthenticated }) => (
+        <div data-testid="shell-child">
+          {isAuthenticated ? 'auth-mode' : 'guest-mode'}
+        </div>
+      )}
+    </SpeakingShell>
+  );
+
   return rtlRender(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/speaking']}>
+      <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
-          <Route
-            path="/speaking"
-            element={
-              <SpeakingShell>
-                {({ isAuthenticated }) => (
-                  <div data-testid="shell-child">
-                    {isAuthenticated ? 'auth-mode' : 'guest-mode'}
-                  </div>
-                )}
-              </SpeakingShell>
-            }
-          />
+          <Route path="/" element={shellElement} />
+          <Route path="/speaking" element={shellElement} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -64,9 +64,18 @@ describe('SpeakingShell', () => {
       'overflow-hidden',
     );
 
-    expect(
-      within(desktopAside).getByRole('button', { name: /trang chủ/i }),
-    ).toBeDisabled();
+    const desktopHomeLink = within(desktopAside).getByRole('link', {
+      name: /trang chủ/i,
+    });
+    expect(desktopHomeLink).toHaveAttribute('href', '/');
+    expect(desktopHomeLink).not.toHaveAttribute('aria-current', 'page');
+
+    const desktopSpeakingLink = within(desktopAside).getByRole('link', {
+      name: /luyện nói/i,
+    });
+    expect(desktopSpeakingLink).toHaveAttribute('href', '/speaking');
+    expect(desktopSpeakingLink).toHaveAttribute('aria-current', 'page');
+
     expect(
       within(desktopAside).queryByText(/kho ký ức/i),
     ).not.toBeInTheDocument();
@@ -104,6 +113,34 @@ describe('SpeakingShell', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
+  it('highlights Trang chủ as active on / in Desktop sidebar and Mobile bottom nav', async () => {
+    renderSpeakingShell('/');
+
+    await waitFor(() => {
+      expect(screen.getByTestId('shell-child')).toHaveTextContent('guest-mode');
+    });
+
+    const desktopAside = screen.getByRole('complementary');
+    expect(
+      within(desktopAside).getByRole('link', { name: /trang chủ/i }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      within(desktopAside).getByRole('link', { name: /luyện nói/i }),
+    ).not.toHaveAttribute('aria-current', 'page');
+
+    const mobileNav = screen.getByRole('navigation', {
+      name: /điều hướng di động/i,
+    });
+    const mobileHomeLink = within(mobileNav).getByRole('link', {
+      name: /trang chủ/i,
+    });
+    expect(mobileHomeLink).toHaveAttribute('href', '/');
+    expect(mobileHomeLink).toHaveAttribute('aria-current', 'page');
+    expect(
+      within(mobileNav).getByRole('button', { name: /kỹ năng/i }),
+    ).not.toHaveAttribute('aria-current', 'page');
+  });
+
   it('opens and closes mobile 4 Kỹ năng bottom sheet from bottom nav', async () => {
     renderSpeakingShell();
 
@@ -115,8 +152,8 @@ describe('SpeakingShell', () => {
       name: /điều hướng di động/i,
     });
     expect(
-      within(mobileNav).getByRole('button', { name: /trang chủ/i }),
-    ).toBeDisabled();
+      within(mobileNav).getByRole('link', { name: /trang chủ/i }),
+    ).toHaveAttribute('href', '/');
     expect(
       within(mobileNav).getByRole('button', { name: /luka ai/i }),
     ).toBeDisabled();
