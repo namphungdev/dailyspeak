@@ -14,13 +14,14 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { paths } from '@/config/paths';
 import { useLearnerStreak } from '@/features/speaking-hub/api/get-learner-streak';
 import { speakingHubKeys } from '@/features/speaking-hub/api/get-public-topics';
 import { StreakPill } from '@/features/speaking-hub/components/streak-pill';
 import { useLogout, useUser } from '@/lib/auth';
+import { cn } from '@/utils/cn';
 import { getBrowserTimeZone } from '@/utils/timezone';
 
 import { AuthModal, type AuthModalMode } from './auth-modal';
@@ -44,6 +45,10 @@ export type SpeakingShellProps = {
 };
 
 export const SpeakingShell = ({ children }: SpeakingShellProps) => {
+  const { pathname } = useLocation();
+  const isHomeActive = pathname === paths.home.path;
+  const isSpeakingActive = pathname.startsWith(paths.speaking.root.path);
+
   const queryClient = useQueryClient();
   const userQuery = useUser();
   const logout = useLogout({
@@ -101,10 +106,7 @@ export const SpeakingShell = ({ children }: SpeakingShellProps) => {
       <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-hidden border-r border-stone-border bg-surface-card px-3 py-4 md:flex">
         <div className="flex h-full min-h-0 flex-col">
           <div className="flex shrink-0 items-center justify-between px-2 pb-5">
-            <Link
-              to={paths.speaking.root.getHref()}
-              className="flex items-center"
-            >
+            <Link to={paths.home.getHref()} className="flex items-center">
               <img
                 src="/logo-light.svg"
                 alt="DailySpeak"
@@ -126,15 +128,25 @@ export const SpeakingShell = ({ children }: SpeakingShellProps) => {
             aria-label="Điều hướng chính"
             className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1"
           >
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="flex w-full cursor-not-allowed items-center gap-2.5 rounded-full px-3 py-2 text-left text-xs font-medium text-ink-muted opacity-65"
+            <Link
+              to={paths.home.getHref()}
+              aria-current={isHomeActive ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-2.5 rounded-full px-3 py-2 text-xs transition-colors',
+                isHomeActive
+                  ? 'border border-teal-brand/30 bg-teal-tint/35 font-semibold text-teal-ink'
+                  : 'font-medium text-ink-secondary hover:bg-surface-low hover:text-ink-primary',
+              )}
             >
-              <Home className="size-4 shrink-0" aria-hidden="true" />
+              <Home
+                className={cn(
+                  'size-4 shrink-0',
+                  isHomeActive ? 'text-teal-brand' : '',
+                )}
+                aria-hidden="true"
+              />
               <span>Trang chủ</span>
-            </button>
+            </Link>
 
             <div className="flex flex-col gap-1">
               <span className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
@@ -151,10 +163,20 @@ export const SpeakingShell = ({ children }: SpeakingShellProps) => {
               </button>
               <Link
                 to={paths.speaking.root.getHref()}
-                aria-current="page"
-                className="flex items-center gap-2.5 rounded-full border border-teal-brand/30 bg-teal-tint/35 px-3 py-2 text-xs font-semibold text-teal-ink"
+                aria-current={isSpeakingActive ? 'page' : undefined}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-full px-3 py-2 text-xs transition-colors',
+                  isSpeakingActive
+                    ? 'border border-teal-brand/30 bg-teal-tint/35 font-semibold text-teal-ink'
+                    : 'font-medium text-ink-secondary hover:bg-surface-low hover:text-ink-primary',
+                )}
               >
-                <Mic className="size-4 shrink-0 text-teal-brand" />
+                <Mic
+                  className={cn(
+                    'size-4 shrink-0',
+                    isSpeakingActive ? 'text-teal-brand' : '',
+                  )}
+                />
                 <span>Luyện nói</span>
               </Link>
               {DISABLED_SKILL_TAIL.map(({ label, icon: Icon, badge }) => (
@@ -266,7 +288,7 @@ export const SpeakingShell = ({ children }: SpeakingShellProps) => {
 
           {/* Mobile Header Center: Horizontal Brand Logo */}
           <Link
-            to={paths.speaking.root.getHref()}
+            to={paths.home.getHref()}
             className="absolute left-1/2 flex -translate-x-1/2 items-center md:hidden"
           >
             <img
@@ -393,26 +415,35 @@ export const SpeakingShell = ({ children }: SpeakingShellProps) => {
           aria-label="Điều hướng di động"
           className="sticky bottom-0 z-20 flex items-center justify-around border-t border-stone-border bg-surface-card px-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] pt-1.5 md:hidden"
         >
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            className="flex min-w-0 flex-1 cursor-not-allowed flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-ink-muted opacity-65"
+          <Link
+            to={paths.home.getHref()}
+            aria-current={isHomeActive ? 'page' : undefined}
+            className={cn(
+              'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 transition-colors',
+              isHomeActive
+                ? 'text-teal-brand'
+                : 'text-ink-secondary hover:text-ink-primary',
+            )}
           >
             <Home className="size-5" aria-hidden="true" />
             <span className="whitespace-nowrap text-[11px] font-semibold">
               Trang chủ
             </span>
-          </button>
+          </Link>
 
           <button
             id="skills-sheet-toggle"
             type="button"
             aria-expanded={skillsSheetOpen}
             aria-controls="skills-bottom-sheet"
-            aria-current="page"
+            aria-current={isSpeakingActive ? 'page' : undefined}
             onClick={() => setSkillsSheetOpen((prev) => !prev)}
-            className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-teal-brand transition-colors"
+            className={cn(
+              'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg px-2 py-1 transition-colors',
+              isSpeakingActive
+                ? 'text-teal-brand'
+                : 'text-ink-secondary hover:text-ink-primary',
+            )}
           >
             <Mic className="size-5" aria-hidden="true" />
             <span className="whitespace-nowrap text-[11px] font-semibold">
@@ -483,9 +514,19 @@ export const SpeakingShell = ({ children }: SpeakingShellProps) => {
               <Link
                 to={paths.speaking.root.getHref()}
                 onClick={() => setSkillsSheetOpen(false)}
-                className="flex items-center gap-3 rounded-full border border-teal-brand/30 bg-teal-tint/35 px-3 py-2.5 text-sm font-semibold text-teal-ink"
+                className={cn(
+                  'flex items-center gap-3 rounded-full px-3 py-2.5 text-sm transition-colors',
+                  isSpeakingActive
+                    ? 'border border-teal-brand/30 bg-teal-tint/35 font-semibold text-teal-ink'
+                    : 'font-medium text-ink-secondary hover:bg-surface-low hover:text-ink-primary',
+                )}
               >
-                <Mic className="size-4 shrink-0 text-teal-brand" />
+                <Mic
+                  className={cn(
+                    'size-4 shrink-0',
+                    isSpeakingActive ? 'text-teal-brand' : '',
+                  )}
+                />
                 <span>Luyện nói</span>
               </Link>
               {DISABLED_SKILL_TAIL.map(({ label, icon: Icon, badge }) => (

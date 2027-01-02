@@ -91,9 +91,16 @@ public sealed record LearnerTopicRoadmapModel(
     IReadOnlyList<LearnerRoadmapLessonModel> Lessons,
     bool IsTopicCompleted);
 
+public sealed record WeeklyStreakDayModel(
+    int DayOfWeek,
+    DateOnly LocalDate,
+    bool IsToday,
+    bool HasCompleted);
+
 public sealed record LearnerStreakSummaryModel(
     int StreakDays,
     StreakStatus Status,
     bool CompletedToday,
     string ResolvedTimezone,
-    DateTime? LastCompletedAtUtc);
+    DateTime? LastCompletedAtUtc,
+    IReadOnlyList<WeeklyStreakDayModel> WeeklyActivity);

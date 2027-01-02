@@ -26,7 +26,7 @@ export const createAppRouter = (queryClient: QueryClient) =>
   createBrowserRouter([
     {
       path: paths.home.path,
-      element: <Navigate to={paths.speaking.root.getHref()} replace />,
+      lazy: () => import('./routes/landing').then(convert(queryClient)),
     },
     {
       path: paths.speaking.root.path,

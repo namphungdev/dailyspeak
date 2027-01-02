@@ -112,7 +112,8 @@ public class SpeakingHubService : ISpeakingHubService
                 Status: StreakStatus.Zero,
                 CompletedToday: false,
                 ResolvedTimezone: resolvedId,
-                LastCompletedAtUtc: null);
+                LastCompletedAtUtc: null,
+                WeeklyActivity: BuildWeeklyActivity(todayLocal, []));
         }
 
         var orderedUtc = completedAtUtcDescending
@@ -132,6 +133,7 @@ public class SpeakingHubService : ISpeakingHubService
             }
         }
 
+        var weeklyActivity = BuildWeeklyActivity(todayLocal, uniqueDates);
         var mostRecentDate = uniqueDates[0];
         var completedToday = mostRecentDate == todayLocal;
         var yesterdayLocal = todayLocal.AddDays(-1);
@@ -143,7 +145,8 @@ public class SpeakingHubService : ISpeakingHubService
                 Status: StreakStatus.Zero,
                 CompletedToday: false,
                 ResolvedTimezone: resolvedId,
-                LastCompletedAtUtc: lastCompletedAtUtc);
+                LastCompletedAtUtc: lastCompletedAtUtc,
+                WeeklyActivity: weeklyActivity);
         }
 
         var streakDays = 1;
@@ -167,7 +170,33 @@ public class SpeakingHubService : ISpeakingHubService
             Status: status,
             CompletedToday: completedToday,
             ResolvedTimezone: resolvedId,
-            LastCompletedAtUtc: lastCompletedAtUtc);
+            LastCompletedAtUtc: lastCompletedAtUtc,
+            WeeklyActivity: weeklyActivity);
+    }
+
+    private static IReadOnlyList<WeeklyStreakDayModel> BuildWeeklyActivity(
+        DateOnly todayLocal,
+        IReadOnlyCollection<DateOnly> completedDates)
+    {
+        var completedSet = completedDates.Count == 0
+            ? new HashSet<DateOnly>()
+            : new HashSet<DateOnly>(completedDates);
+
+        var offsetFromMonday = ((int)todayLocal.DayOfWeek + 6) % 7;
+        var monday = todayLocal.AddDays(-offsetFromMonday);
+
+        var days = new List<WeeklyStreakDayModel>(7);
+        for (var i = 0; i < 7; i++)
+        {
+            var date = monday.AddDays(i);
+            days.Add(new WeeklyStreakDayModel(
+                DayOfWeek: i + 1,
+                LocalDate: date,
+                IsToday: date == todayLocal,
+                HasCompleted: completedSet.Contains(date)));
+        }
+
+        return days;
     }
 
     private static (TimeZoneInfo TimeZone, string ResolvedId) ResolveTimeZone(string? ianaTimeZone)

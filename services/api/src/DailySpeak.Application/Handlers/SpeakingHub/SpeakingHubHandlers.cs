@@ -184,6 +184,14 @@ public class GetLearnerStreakHandler
         var timestamps = await _repository.GetUserCompletionTimestampsAsync(request.UserId, cancellationToken);
         var streak = _speakingHubService.ComputeStreak(timestamps, request.Timezone, DateTime.UtcNow);
 
+        var weeklyActivity = streak.WeeklyActivity
+            .Select(day => new WeeklyStreakDayDto(
+                day.DayOfWeek,
+                day.LocalDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                day.IsToday,
+                day.HasCompleted))
+            .ToList();
+
         return new LearnerStreakSummaryDto(
             streak.StreakDays,
             streak.Status,
@@ -191,6 +199,7 @@ public class GetLearnerStreakHandler
             streak.ResolvedTimezone,
             streak.LastCompletedAtUtc.HasValue
                 ? DateTime.SpecifyKind(streak.LastCompletedAtUtc.Value, DateTimeKind.Utc)
-                : null);
+                : null,
+            weeklyActivity);
     }
 }

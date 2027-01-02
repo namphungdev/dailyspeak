@@ -68,9 +68,16 @@ public sealed record LearnerTopicRoadmapDto(
     IReadOnlyList<LearnerRoadmapLessonDto> Lessons,
     bool IsTopicCompleted);
 
+public sealed record WeeklyStreakDayDto(
+    int DayOfWeek,
+    string LocalDate,
+    bool IsToday,
+    bool HasCompleted);
+
 public sealed record LearnerStreakSummaryDto(
     int StreakDays,
     StreakStatus Status,
     bool CompletedToday,
     string ResolvedTimezone,
-    DateTime? LastCompletedAtUtc);
+    DateTime? LastCompletedAtUtc,
+    IReadOnlyList<WeeklyStreakDayDto> WeeklyActivity);

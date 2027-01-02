@@ -140,6 +140,7 @@ public class SpeakingHubContractTests
         Assert.Equal("PendingToday", hcmData.GetProperty("status").GetString());
         Assert.False(hcmData.GetProperty("completedToday").GetBoolean());
         Assert.Equal("Asia/Ho_Chi_Minh", hcmData.GetProperty("resolvedTimezone").GetString());
+        AssertWeeklyActivityContract(hcmData.GetProperty("weeklyActivity"));
 
         using var fallbackReq = new HttpRequestMessage(HttpMethod.Get, "/api/speaking/me/streak?timezone=Invalid/Zone");
         fallbackReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -147,7 +148,33 @@ public class SpeakingHubContractTests
         Assert.Equal(HttpStatusCode.OK, fallbackResp.StatusCode);
 
         using var fallbackDoc = JsonDocument.Parse(await fallbackResp.Content.ReadAsStringAsync());
-        Assert.Equal("UTC", fallbackDoc.RootElement.GetProperty("data").GetProperty("resolvedTimezone").GetString());
+        var fallbackData = fallbackDoc.RootElement.GetProperty("data");
+        Assert.Equal("UTC", fallbackData.GetProperty("resolvedTimezone").GetString());
+        AssertWeeklyActivityContract(fallbackData.GetProperty("weeklyActivity"));
+    }
+
+    private static void AssertWeeklyActivityContract(JsonElement weeklyActivity)
+    {
+        Assert.Equal(JsonValueKind.Array, weeklyActivity.ValueKind);
+        Assert.Equal(7, weeklyActivity.GetArrayLength());
+
+        var todayCount = 0;
+        for (var i = 0; i < 7; i++)
+        {
+            var day = weeklyActivity[i];
+            Assert.Equal(i + 1, day.GetProperty("dayOfWeek").GetInt32());
+            var localDate = day.GetProperty("localDate").GetString();
+            Assert.NotNull(localDate);
+            Assert.True(DateOnly.TryParseExact(localDate, "yyyy-MM-dd", out _));
+            if (day.GetProperty("isToday").GetBoolean())
+            {
+                todayCount++;
+            }
+            Assert.True(
+                day.GetProperty("hasCompleted").ValueKind is JsonValueKind.True or JsonValueKind.False);
+        }
+
+        Assert.Equal(1, todayCount);
     }
 
     private async Task<string> LoginAndGetAccessTokenAsync(string email, string password)
